@@ -39,7 +39,7 @@ exports.default = async function afterPack(context) {
             CompanyName: 'cocoNut MP3',
             LegalCopyright: 'cocoNut MP3',
             OriginalFilename: name,
-            InternalName: 'BoomboxPlayer'
+            InternalName: 'cocoNut-MP3'
         };
 
         for (const l of vi.getAllLanguagesForStringValues()) {

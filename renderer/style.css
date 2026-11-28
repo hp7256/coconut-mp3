@@ -254,3 +254,17 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
 .pk-thumb{width:26px;height:26px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px #444}
 .pk-row:has(.pk-thumb){height:36px}
 .pk-row:has(.pk-thumb) .pk-ico{width:28px}
+
+
+/* 긴 곡명 흐르기 */
+.mq{display:inline-block}
+
+.mq.on{animation:mq-run linear infinite}
+
+@keyframes mq-run{
+
+    from{transform:translateX(0)}
+
+    to{transform:translateX(-50%)}
+
+}

@@ -3472,7 +3472,7 @@
 
         }
 
-        ui.title.textContent = title;
+        setScroll(ui.title, title, on && !engine.el.paused);
 
         if (ui.artist) {
 
@@ -3900,3 +3900,58 @@
     start();
 
 })();
+
+
+// 곡명이 칸보다 길면 재생 중에 옆으로 흘러가게 한다
+function setScroll(el, text, run) {
+
+    if (el._text !== text) {
+
+        el._text = text;
+        el._on = false;
+        el.textContent = '';
+        el.style.textOverflow = '';
+
+        const s = document.createElement('span');
+
+        s.className = 'mq';
+        s.textContent = text;
+        el.appendChild(s);
+
+        // 글자 너비를 재 둔다 (흐를 필요가 있는지, 얼마나 빨리 흐를지)
+        el._w = s.offsetWidth;
+        el._long = el._w > el.clientWidth + 2;
+
+    }
+
+    const s = el.firstChild;
+    const want = run && el._long;
+
+    if (!s || want === el._on) {
+
+        return;
+
+    }
+
+    el._on = want;
+
+    if (want) {
+
+        const gap = '\u2003\u2003\u2003';
+
+        // 같은 글을 두 번 이어 붙이고 절반만큼 밀면 끊김 없이 돈다
+        s.textContent = el._text + gap + el._text + gap;
+        s.style.animationDuration = Math.max(6, (el._w + 60) / 45) + 's';
+        s.classList.add('on');
+        el.style.textOverflow = 'clip';
+
+    } else {
+
+        s.textContent = el._text;
+        s.classList.remove('on');
+        el.style.textOverflow = '';
+
+    }
+
+}
+

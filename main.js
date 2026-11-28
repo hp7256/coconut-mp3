@@ -2444,6 +2444,9 @@ function updateYtdlp(manual) {
 
 // ---------------------------------------------------------------
 
+// 이름을 cocoNut MP3 로 바꿨어도 설정 · 재생목록은 예전 폴더를 그대로 쓴다
+app.setPath('userData', path.join(app.getPath('appData'), 'CLAD & CO Boombox Player'));
+
 // 버튼을 누르기 전에도 소리가 나도록 (자동 재생 허용)
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 

@@ -4,11 +4,11 @@
 
 ## 바로 실행하기 (설치 없음)
 
-`BoomboxPlayer` 폴더를 통째로 원하는 곳에 두고 `BoomboxPlayer-0.3.4-portable-32bit.exe` 를 더블클릭합니다.
+`cocoNut-MP3` 폴더를 통째로 원하는 곳에 두고 `cocoNut-MP3-0.3.4-portable-32bit.exe` 를 더블클릭합니다.
 
 ```
-BoomboxPlayer\
-    BoomboxPlayer-0.3.4-portable-32bit.exe   ← 프로그램 (이것 하나로 실행)
+cocoNut-MP3\
+    cocoNut-MP3-0.3.4-portable-32bit.exe   ← 프로그램 (이것 하나로 실행)
     bin\yt-dlp.exe                     ← 유튜브 재생·추출용
     bin\ffmpeg.exe                     ← MP3 변환용
 ```
