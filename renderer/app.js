@@ -1614,6 +1614,90 @@
     }
 
 
+    // 전원 버튼: 켤 때는 바로 켜고, 끌 때는 프로그램을 끝낼지 묻는다
+    function pressPower() {
+
+        if (!state.power) {
+
+            setPower(true);
+            return;
+
+        }
+
+        if (document.querySelector('.quit-ask')) {
+
+            return;
+
+        }
+
+        const back = document.createElement('div');
+
+        back.className = 'pk-back quit-ask';
+        back.innerHTML = '<div class="pk-askwin"><div class="pk-asktext">프로그램을 종료할까요?</div>'
+            + '<div class="pk-btns"><span class="pk-gap"></span>'
+            + '<button type="button" class="pk-btn" data-a="cancel">취소</button>'
+            + '<button type="button" class="pk-btn" data-a="off">전원만 끄기</button>'
+            + '<button type="button" class="pk-btn pk-ok" data-a="quit">종료</button></div></div>';
+        document.body.appendChild(back);
+
+        const done = (a) => {
+
+            back.remove();
+            document.removeEventListener('keydown', onKey, true);
+
+            if (a === 'quit') {
+
+                setPower(false);
+                window.api.close();
+
+            } else if (a === 'off') {
+
+                setPower(false);
+
+            }
+
+        };
+
+        const onKey = (e) => {
+
+            if (e.key === 'Escape') {
+
+                e.preventDefault();
+                e.stopPropagation();
+                done('cancel');
+
+            } else if (e.key === 'Enter' && !(e.target && e.target.tagName === 'BUTTON')) {
+
+                e.preventDefault();
+                e.stopPropagation();
+                done('quit');
+
+            }
+
+        };
+
+        back.addEventListener('click', (e) => {
+
+            const b = e.target.closest('button');
+
+            if (b) {
+
+                done(b.dataset.a);
+
+            } else if (e.target === back) {
+
+                done('cancel');
+
+            }
+
+        });
+
+        document.addEventListener('keydown', onKey, true);
+        back.querySelector('.pk-ok').focus();
+
+    }
+
+
     function setPower(on) {
 
         state.power = on;
@@ -2452,11 +2536,11 @@
 
             pb.type = 'button';
             pb.innerHTML = icon('power') + '<span>전원</span>';
-            pb.addEventListener('click', () => setPower(!state.power));
+            pb.addEventListener('click', () => pressPower());
 
         } else {
 
-            hot(skin.power, '전원', () => setPower(!state.power));
+            hot(skin.power, '전원', () => pressPower());
 
         }
 
