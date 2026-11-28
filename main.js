@@ -2335,23 +2335,202 @@ async function checkUpdate(manual) {
         title: '새 버전',
         message: 'cocoNut MP3 새 버전 ' + latest + ' 이(가) 나왔습니다.',
         detail: '지금 버전: ' + current + '\n\n' + String(rel.body || '').slice(0, 600),
-        buttons: ['내려받기', '나중에', '이 버전 건너뛰기'],
+        buttons: ['지금 업데이트', '나중에', '이 버전 건너뛰기'],
         defaultId: 0,
         cancelId: 1
     });
 
     if (r.response === 0) {
 
-        // 압축 파일이 있으면 바로 받기, 없으면 릴리스 페이지
-        const zip = (rel.assets || []).find((a) => /\.zip$/i.test(a.name));
-
-        shell.openExternal(zip ? zip.browser_download_url : rel.html_url);
+        installUpdate(rel, latest);
 
     } else if (r.response === 2) {
 
         saveSettings({ skipVersion: latest });
 
     }
+
+}
+
+
+// 화면 표시창에 짧게 알리기
+function updMsg(text) {
+
+    if (win && !win.isDestroyed()) {
+
+        win.webContents.send('upd:msg', text);
+
+    }
+
+}
+
+
+// 새 exe 를 받아서, 프로그램이 끝난 뒤 바꿔 끼우고 다시 켠다
+async function installUpdate(rel, latest) {
+
+    const assets = rel.assets || [];
+    const exeAsset = assets.find((a) => /^cocoNut-MP3.*\.exe$/i.test(a.name));
+    const oldExe = process.env.PORTABLE_EXECUTABLE_FILE;
+    const zip = assets.find((a) => /\.zip$/i.test(a.name));
+
+    // 개발 중이거나 exe 가 릴리스에 없으면 예전처럼 브라우저로 받기
+    if (process.platform !== 'win32' || !oldExe || !exeAsset) {
+
+        shell.openExternal(zip ? zip.browser_download_url : rel.html_url);
+        return;
+
+    }
+
+    const dir = path.dirname(oldExe);
+    const newExe = path.join(dir, exeAsset.name);
+    const part = newExe + '.download';
+
+    try {
+
+        updMsg('새 버전 받는 중... 0%');
+
+        const res = await net.fetch(exeAsset.browser_download_url);
+
+        if (!res.ok) {
+
+            throw new Error('HTTP ' + res.status);
+
+        }
+
+        const total = Number(res.headers.get('content-length')) || exeAsset.size || 0;
+        const out = fs.createWriteStream(part);
+        const reader = res.body.getReader();
+        let got = 0;
+        let shown = -1;
+
+        while (true) {
+
+            const { done, value } = await reader.read();
+
+            if (done) {
+
+                break;
+
+            }
+
+            got += value.length;
+
+            if (!out.write(Buffer.from(value))) {
+
+                await new Promise((r) => out.once('drain', r));
+
+            }
+
+            const pct = total ? Math.floor(got * 100 / total) : 0;
+
+            if (pct !== shown) {
+
+                shown = pct;
+                updMsg('새 버전 받는 중... ' + pct + '%');
+
+                if (win && !win.isDestroyed()) {
+
+                    win.setProgressBar(total ? got / total : 2);
+
+                }
+
+            }
+
+        }
+
+        await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
+
+        if (total && got !== total) {
+
+            throw new Error('받은 크기가 맞지 않음 ' + got + '/' + total);
+
+        }
+
+    } catch (e) {
+
+        writeLog('업데이트 받기 실패 ' + e.message);
+
+        try {
+
+            fs.unlinkSync(part);
+
+        } catch (x) {
+
+            // 없으면 그만
+
+        }
+
+        if (win && !win.isDestroyed()) {
+
+            win.setProgressBar(-1);
+
+        }
+
+        updMsg('');
+
+        const r = await dialog.showMessageBox(win, {
+            type: 'warning',
+            title: '업데이트',
+            message: '새 버전을 받지 못했습니다.',
+            detail: e.message + '\n\n프로그램 폴더에 쓸 수 없으면 이런 일이 생깁니다. 브라우저로 직접 받을까요?',
+            buttons: ['브라우저로 받기', '닫기'],
+            defaultId: 0,
+            cancelId: 1
+        });
+
+        if (r.response === 0) {
+
+            shell.openExternal(zip ? zip.browser_download_url : rel.html_url);
+
+        }
+
+        return;
+
+    }
+
+    writeLog('업데이트 받음 ' + latest + ' → ' + newExe);
+    updMsg('새 버전으로 바꾸고 다시 켭니다...');
+
+    // 프로그램(과 portable 실행기)이 끝나기를 기다렸다가 파일을 바꾸고 새 exe 를 켠다
+    const q = (v) => "'" + String(v).replace(/'/g, "''") + "'";
+    const ps = [
+        '$ErrorActionPreference = "SilentlyContinue"',
+        'foreach ($id in @(' + process.pid + ', ' + process.ppid + ')) { Wait-Process -Id $id -Timeout 30 }',
+        'Start-Sleep -Milliseconds 700',
+        '$src = ' + q(part),
+        '$dst = ' + q(newExe),
+        '$old = ' + q(oldExe),
+        'for ($i = 0; $i -lt 30; $i++) { try { Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; break } catch { Start-Sleep 1 } }',
+        'if ($old -ne $dst) { for ($i = 0; $i -lt 30; $i++) { try { Remove-Item -LiteralPath $old -Force -ErrorAction Stop; break } catch { Start-Sleep 1 } } }',
+        'if (Test-Path -LiteralPath $dst) { Start-Process -FilePath $dst } else { Start-Process -FilePath $old }'
+    ].join('\r\n');
+
+    const encoded = Buffer.from(ps, 'utf16le').toString('base64');
+
+    try {
+
+        const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true
+        });
+
+        p.on('error', (e) => {
+
+            writeLog('업데이트 바꾸기 실패 ' + e.message);
+
+        });
+        p.unref();
+
+    } catch (e) {
+
+        writeLog('업데이트 바꾸기 실패 ' + e.message);
+        shell.showItemInFolder(part);
+        return;
+
+    }
+
+    setTimeout(() => app.quit(), 600);
 
 }
 

@@ -52,24 +52,25 @@ jobs:
 
             - name: 32비트 exe 빌드
               if: steps.ver.outputs.skip == '0'
-              run: npx electron-builder --win portable --ia32 -c.win.signAndEditExecutable=false -c.portable.artifactName='cocoNut-MP3-${version}-portable-32bit.exe' --publish never
+              run: npx electron-builder --win portable --ia32 -c.win.signAndEditExecutable=false -c.portable.artifactName=cocoNut-MP3.exe --publish never
 
             - name: yt-dlp · ffmpeg (32비트) 받기
               if: steps.ver.outputs.skip == '0'
               run: |
-                  mkdir -p pkg/cocoNut-MP3/bin
-                  curl -fsSL -o pkg/cocoNut-MP3/bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_x86.exe
+                  mkdir -p pkg/bin
+                  curl -fsSL -o pkg/bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_x86.exe
                   curl -fsSL -o ff.zip https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win32-gpl.zip
-                  unzip -j -o ff.zip '*/bin/ffmpeg.exe' -d pkg/cocoNut-MP3/bin
+                  unzip -j -o ff.zip '*/bin/ffmpeg.exe' -d pkg/bin
 
+            # 파일 이름에 버전을 넣지 않는다: 압축을 풀면 언제나 같은 cocoNut-MP3 폴더가 된다
             - name: zip 묶기
               if: steps.ver.outputs.skip == '0'
               run: |
-                  VER=${{ steps.ver.outputs.ver }}
-                  cp "dist/cocoNut-MP3-$VER-portable-32bit.exe" pkg/cocoNut-MP3/
-                  cp README.md pkg/cocoNut-MP3/사용설명서.md
+                  cp dist/cocoNut-MP3.exe pkg/
+                  cp dist/cocoNut-MP3.exe ./cocoNut-MP3.exe
+                  cp README.md pkg/사용설명서.md
                   cd pkg
-                  zip -qr "../cocoNut-MP3-$VER-win32.zip" cocoNut-MP3
+                  zip -qr ../cocoNut-MP3.zip .
                   ls -la ..
 
             - name: 릴리스 올리기
@@ -86,4 +87,4 @@ jobs:
 
                   fi
 
-                  gh release create "v$VER" "cocoNut-MP3-$VER-win32.zip" --title "cocoNut MP3 $VER" --notes-file "$NOTES" --target "$GITHUB_SHA"
+                  gh release create "v$VER" cocoNut-MP3.zip cocoNut-MP3.exe --title "cocoNut MP3 $VER" --notes-file "$NOTES" --target "$GITHUB_SHA"

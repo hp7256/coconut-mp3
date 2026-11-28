@@ -526,6 +526,14 @@
     }
 
 
+    // 새 버전 받는 중 표시
+    if (api.onUpdMsg) {
+
+        api.onUpdMsg((text) => toast(text, text ? 60000 : 1));
+
+    }
+
+
     if (api.onCoverMenu) {
 
         api.onCoverMenu((what) => {

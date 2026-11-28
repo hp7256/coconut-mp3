@@ -10,7 +10,7 @@
         "start": "electron .",
         "dist": "electron-builder --win portable",
         "dist:setup": "electron-builder --win nsis",
-        "dist:32": "electron-builder --win portable --ia32 -c.portable.artifactName=cocoNut-MP3-${version}-portable-32bit.exe"
+        "dist:32": "electron-builder --win portable --ia32 -c.portable.artifactName=cocoNut-MP3.exe"
     },
     "devDependencies": {
         "electron": "^39.8.10",
@@ -42,7 +42,7 @@
             "icon": "build/icon.ico"
         },
         "portable": {
-            "artifactName": "cocoNut-MP3-${version}-portable.exe"
+            "artifactName": "cocoNut-MP3.exe"
         },
         "directories": {
             "buildResources": "build"

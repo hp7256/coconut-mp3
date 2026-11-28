@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('api', {
     plMenuPopup: () => ipcRenderer.send('pl:popup'),
     plLoad: () => ipcRenderer.invoke('pl:load'),
     onPlMenu: (fn) => ipcRenderer.on('pl:menu', (e, what) => fn(what)),
+    onUpdMsg: (fn) => ipcRenderer.on('upd:msg', (e, text) => fn(text)),
     saveRecording: (data, label) => ipcRenderer.invoke('rec:save', data, label),
     onHelp: (fn) => ipcRenderer.on('help:toggle', () => fn())
 });
