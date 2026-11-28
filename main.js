@@ -1,0 +1,2494 @@
+// cocoNut MP3 - 메인 프로세스
+// 창 만들기, 파일/폴더 열기, 설정 저장, 유튜브(yt-dlp) 처리를 맡는다.
+
+const { app, BrowserWindow, ipcMain, dialog, screen, Menu, protocol, net, shell, session, clipboard } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
+const { pathToFileURL } = require('url');
+const { Readable } = require('stream');
+const os = require('os');
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+
+const SKINS = {
+    skin1: { width: 1618, height: 972 },
+    skin2: { width: 1562, height: 1007 }
+};
+
+let win = null;
+let settings = null;
+let dragTimer = null;
+let ytWin = null;
+let radioProc = null;
+
+
+// ---------------------------------------------------------------
+// 설정 파일 (재생목록, 스킨, 볼륨, EQ)
+// ---------------------------------------------------------------
+
+function settingsPath() {
+
+    return path.join(app.getPath('userData'), 'settings.json');
+
+}
+
+
+function loadSettings() {
+
+    try {
+
+        return JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
+
+    } catch (e) {
+
+        return { skin: 'skin1', scale: 0 };
+
+    }
+
+}
+
+
+function saveSettings(data) {
+
+    settings = Object.assign({}, settings, data);
+
+    fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+    fs.writeFileSync(settingsPath(), JSON.stringify(settings, null, 4), 'utf8');
+
+}
+
+
+// ---------------------------------------------------------------
+// 외부 프로그램 위치 (yt-dlp.exe, ffmpeg.exe)
+// 개발 중: ./bin,  exe 로 묶은 뒤: resources/bin
+// ---------------------------------------------------------------
+
+function binPath(name) {
+
+    const exe = process.platform === 'win32' ? name + '.exe' : name;
+
+    // 찾는 순서: exe 옆 bin 폴더 → exe 안에 묶인 bin → 개발 폴더 bin → PATH
+    const beside = path.join(process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath), 'bin', exe);
+    const packed = path.join(process.resourcesPath || '', 'bin', exe);
+    const dev = path.join(__dirname, 'bin', exe);
+
+    for (const p of [beside, packed, dev]) {
+
+        if (fs.existsSync(p)) {
+
+            return p;
+
+        }
+
+    }
+
+    return exe;
+
+}
+
+
+// ---------------------------------------------------------------
+// 창 만들기: 테두리 없는 투명 창, 스킨 비율 고정
+// ---------------------------------------------------------------
+
+// 화면(작업 표시줄 뺀 영역)에 꽉 차는 배율
+function maxScale(skin, area) {
+
+    const base = SKINS[skin] || SKINS.skin1;
+
+    return Math.min(area.width / base.width, area.height / base.height);
+
+}
+
+
+function isMaximized() {
+
+    // 처음 실행은 최대 크기 (설정에 false 가 저장된 경우만 보통 크기)
+    return settings.maximized !== false;
+
+}
+
+
+function fitSize(skin) {
+
+    const base = SKINS[skin] || SKINS.skin1;
+    const area = screen.getPrimaryDisplay().workAreaSize;
+    let scale = settings.scale || 0;
+
+    if (isMaximized()) {
+
+        scale = maxScale(skin, area);
+
+    } else if (!scale) {
+
+        scale = Math.min(1, (area.width * 0.85) / base.width, (area.height * 0.85) / base.height);
+
+    }
+
+    return {
+        width: Math.round(base.width * scale),
+        height: Math.round(base.height * scale)
+    };
+
+}
+
+
+// 지금 모니터의 가운데에 주어진 배율로 놓기
+function placeWindow(scale) {
+
+    const b = SKINS[settings.skin] || SKINS.skin1;
+    const wa = screen.getDisplayMatching(win.getBounds()).workArea;
+    const w = Math.round(b.width * scale);
+    const h = Math.round(b.height * scale);
+
+    win.setBounds({ x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + (wa.height - h) / 2), width: w, height: h });
+
+}
+
+
+// 최대화: 작업 표시줄을 뺀 화면 전체를 채운다 (가로세로 비율은 풀어서 가로로도 꽉 차게)
+function placeFull() {
+
+    const wa = screen.getDisplayMatching(win.getBounds()).workArea;
+
+    win.setAspectRatio(0);
+    win.setBounds({ x: wa.x, y: wa.y, width: wa.width, height: wa.height });
+
+}
+
+
+// 최대화 ↔ 원래 크기
+function toggleMaximize() {
+
+    const wa = screen.getDisplayMatching(win.getBounds()).workArea;
+
+    if (isMaximized()) {
+
+        const b = SKINS[settings.skin] || SKINS.skin1;
+        const scale = settings.scale || Math.min(1, (wa.width * 0.85) / b.width, (wa.height * 0.85) / b.height);
+
+        saveSettings({ maximized: false });
+        win.setAspectRatio(b.width / b.height);
+        placeWindow(scale);
+
+    } else {
+
+        saveSettings({ maximized: true });
+        placeFull();
+
+    }
+
+}
+
+
+// ---------------------------------------------------------------
+// 시작 화면 (스플래시): 10가지 디자인 중 하나를 무작위로, 약 2.5초
+// 클릭하면 바로 넘어간다
+// ---------------------------------------------------------------
+
+function showSplash() {
+
+    const t = 1 + Math.floor(Math.random() * 10);
+    const splash = new BrowserWindow({
+        width: 660,
+        height: 360,
+        frame: false,
+        transparent: true,
+        resizable: false,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        hasShadow: false,
+        backgroundColor: '#00000000',
+        center: true,
+        show: false,
+        webPreferences: { contextIsolation: true, nodeIntegration: false }
+    });
+
+    let ready = false;
+    let timeUp = false;
+    let done = false;
+
+    function finish() {
+
+        if (done) {
+
+            return;
+
+        }
+
+        done = true;
+
+        if (!splash.isDestroyed()) {
+
+            splash.close();
+
+        }
+
+        if (win && !win.isDestroyed()) {
+
+            win.show();
+
+        }
+
+    }
+
+    function check() {
+
+        if (ready && timeUp) {
+
+            finish();
+
+        }
+
+    }
+
+    splash.loadFile(path.join(__dirname, 'renderer', 'splash', 'splash.html'), { query: { t: String(t), v: app.getVersion() } });
+    splash.once('ready-to-show', () => splash.show());
+
+    // 클릭하면 건너뛰기
+    splash.webContents.on('before-input-event', () => {
+
+        timeUp = true;
+        check();
+
+    });
+    splash.on('closed', () => {
+
+        timeUp = true;
+        check();
+
+        if (!done && ready) {
+
+            finish();
+
+        }
+
+    });
+
+    win.once('ready-to-show', () => {
+
+        ready = true;
+        check();
+
+    });
+
+    setTimeout(() => {
+
+        timeUp = true;
+        check();
+
+    }, 2600);
+
+    // 만일을 위해: 8초가 지나면 무조건 붐박스를 보여 준다
+    setTimeout(finish, 8000);
+
+}
+
+
+function createWindow() {
+
+    const size = fitSize(settings.skin);
+
+    win = new BrowserWindow({
+        width: size.width,
+        height: size.height,
+        frame: false,
+        transparent: true,
+        resizable: true,
+        hasShadow: false,
+        backgroundColor: '#00000000',
+        title: 'cocoNut MP3',
+        icon: path.join(__dirname, 'renderer', 'icon.png'),
+        show: false,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            contextIsolation: true,
+            nodeIntegration: false
+        }
+    });
+
+    const base = SKINS[settings.skin] || SKINS.skin1;
+
+    win.setAspectRatio(base.width / base.height);
+    win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+
+    // 시작 화면을 보여 주고, 붐박스 준비가 끝나면 바꿔 보여 준다
+    showSplash();
+
+    // 붐박스 창을 닫으면 유튜브 창까지 모두 끝낸다
+    win.on('closed', () => {
+
+        stopRadio();
+        app.quit();
+
+    });
+
+    if (isMaximized()) {
+
+        placeFull();
+
+    }
+
+    // 테두리를 끌어 크기를 바꾸면 '보통 크기' 로 기억
+    win.on('resized', () => {
+
+        const b = SKINS[settings.skin] || SKINS.skin1;
+        const [w] = win.getContentSize();
+
+        if (!isMaximized()) {
+
+            saveSettings({ scale: w / b.width });
+
+        }
+
+    });
+
+}
+
+
+// ---------------------------------------------------------------
+// 소리를 Web Audio 로 분석할 수 있게 중계하는 프로토콜
+// proxy://stream/?u=<인터넷 주소>   (유튜브, 인터넷 라디오)
+// proxy://file/?p=<내 PC 파일 경로> (MP3)
+// ---------------------------------------------------------------
+
+protocol.registerSchemesAsPrivileged([
+    {
+        scheme: 'proxy',
+        privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true }
+    }
+]);
+
+
+function registerYtProtocol() {
+
+    protocol.handle('proxy', async (request) => {
+
+        const url = new URL(request.url);
+
+        if (url.hostname === 'radio') {
+
+            return radioResponse(url.searchParams.get('id') || '');
+
+        }
+
+        if (url.hostname === 'ytpipe') {
+
+            return ytPipeResponse(url.searchParams.get('u') || '');
+
+        }
+
+        // 내 PC 파일: 구간(Range) 요청을 직접 처리해야 진행바로 옮겨 듣기가 된다
+        if (url.hostname === 'file') {
+
+            return fileResponse(url.searchParams.get('p') || '', request.headers.get('range'));
+
+        }
+
+        let target = url.searchParams.get('u');
+        let headers = {};
+
+        if (url.searchParams.get('h')) {
+
+            try {
+
+                headers = JSON.parse(url.searchParams.get('h'));
+
+            } catch (e) {
+
+                headers = {};
+
+            }
+
+        }
+
+        if (request.headers.get('range')) {
+
+            headers.Range = request.headers.get('range');
+
+        }
+
+        let res;
+
+        try {
+
+            res = await net.fetch(target, { headers: headers });
+
+        } catch (e) {
+
+            if (url.hostname === 'stream') {
+
+                writeLog('유튜브 소리 주소 열기 실패: ' + e.message);
+
+                if (url.searchParams.get('l')) {
+
+                    return ytPipeResponse(url.searchParams.get('l'));
+
+                }
+
+            }
+
+            return new Response('', { status: 502 });
+
+        }
+
+        // 유튜브가 주소를 막으면(403 등) 예비 방식으로 바로 바꿔 흘려 준다
+        if (url.hostname === 'stream' && res.status >= 400) {
+
+            writeLog('유튜브 소리 주소 응답 ' + res.status + ' (예비 방식으로 다시 시도)');
+
+            if (url.searchParams.get('l')) {
+
+                return ytPipeResponse(url.searchParams.get('l'));
+
+            }
+
+        }
+
+        const out = new Headers(res.headers);
+
+        out.set('Access-Control-Allow-Origin', '*');
+
+        return new Response(res.body, { status: res.status, headers: out });
+
+    });
+
+}
+
+
+// 내 PC 파일을 구간 단위로 돌려준다 (206 Partial Content)
+function fileResponse(file, range) {
+
+    let size = 0;
+
+    try {
+
+        size = fs.statSync(file).size;
+
+    } catch (e) {
+
+        return new Response('', { status: 404 });
+
+    }
+
+    const ext = path.extname(file).toLowerCase();
+    const types = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.webm': 'audio/webm' };
+    const head = {
+        'Content-Type': types[ext] || 'application/octet-stream',
+        'Accept-Ranges': 'bytes',
+        'Access-Control-Allow-Origin': '*'
+    };
+    const m = range ? range.match(/bytes=(\d*)-(\d*)/) : null;
+
+    if (!m || size === 0) {
+
+        head['Content-Length'] = String(size);
+
+        return new Response(Readable.toWeb(fs.createReadStream(file)), { status: 200, headers: head });
+
+    }
+
+    let start = m[1] === '' ? Math.max(0, size - parseInt(m[2], 10)) : parseInt(m[1], 10);
+    let end = m[1] !== '' && m[2] !== '' ? parseInt(m[2], 10) : size - 1;
+
+    end = Math.min(end, size - 1);
+
+    if (start > end || start >= size) {
+
+        head['Content-Range'] = 'bytes */' + size;
+
+        return new Response('', { status: 416, headers: head });
+
+    }
+
+    head['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size;
+    head['Content-Length'] = String(end - start + 1);
+
+    return new Response(Readable.toWeb(fs.createReadStream(file, { start: start, end: end })), { status: 206, headers: head });
+
+}
+
+
+// ---------------------------------------------------------------
+// 라디오: 방송사 서버에서 그때그때 새 주소(토큰)를 받아
+// ffmpeg 로 MP3 스트림으로 바꿔 화면에 흘려 준다
+// id 예) kbs:25  mbc:mfm  sbs:powerpc/powerfm  url:https://...
+// ---------------------------------------------------------------
+
+async function fetchText(url, referer) {
+
+    const res = await net.fetch(url, { headers: { 'User-Agent': UA, 'Referer': referer } });
+
+    if (!res.ok) {
+
+        throw new Error('HTTP ' + res.status);
+
+    }
+
+    return (await res.text()).trim();
+
+}
+
+
+async function resolveRadio(id) {
+
+    const i = id.indexOf(':');
+    const kind = id.slice(0, i);
+    const key = id.slice(i + 1);
+
+    if (kind === 'kbs') {
+
+        const text = await fetchText('https://cfpwwwapi.kbs.co.kr/api/v1/landing/live/channel_code/' + key, 'https://onair.kbs.co.kr/');
+        const json = JSON.parse(text);
+        const items = json.channel_item || [];
+        const item = items.find((x) => x.media_type === 'radio') || items[0];
+
+        if (!item || !item.service_url) {
+
+            throw new Error('KBS 주소 없음');
+
+        }
+
+        return item.service_url;
+
+    } else if (kind === 'mbc') {
+
+        return fetchText('https://sminiplay.imbc.com/aacplay.ashx?agent=webapp&channel=' + key, 'https://mini.imbc.com/');
+
+    } else if (kind === 'sbs') {
+
+        return fetchText('https://apis.sbs.co.kr/play-api/1.0/livestream/' + key + '?protocol=hls&ssl=Y', 'https://www.sbs.co.kr/');
+
+    } else {
+
+        return key;
+
+    }
+
+}
+
+
+function stopRadio() {
+
+    if (radioProc) {
+
+        try {
+
+            radioProc.kill();
+
+        } catch (e) {
+
+            // 이미 끝난 경우
+
+        }
+
+        radioProc = null;
+
+    }
+
+    stopYtPipe();
+
+}
+
+
+// ---------------------------------------------------------------
+// 유튜브 예비 방식: 주소를 직접 못 열면 yt-dlp 가 내려받는 소리를
+// ffmpeg 로 MP3 로 바꿔 그대로 흘려 준다 (되감기는 안 됨)
+// ---------------------------------------------------------------
+
+let ytPipeProcs = [];
+
+
+function stopYtPipe() {
+
+    ytPipeProcs.forEach((p) => {
+
+        try {
+
+            p.kill();
+
+        } catch (e) {
+
+            // 이미 끝난 경우
+
+        }
+
+    });
+
+    ytPipeProcs = [];
+
+}
+
+
+// 예비 방식으로 받은 소리는 임시 파일로도 저장해 둔다.
+// 다 받으면 화면이 그 파일로 바꿔 틀어서 진행바 · 되감기 · 빨리감기가 된다.
+const ytCache = {};             // 링크 → 다 받은 임시 파일
+
+
+function ytCacheDir() {
+
+    const dir = path.join(os.tmpdir(), 'coconut-mp3-cache');
+
+    fs.mkdirSync(dir, { recursive: true });
+
+    return dir;
+
+}
+
+
+function ytPipeResponse(link) {
+
+    stopRadio();
+
+    writeLog('유튜브 예비 방식으로 재생: ' + link);
+
+    const y = ytSpawn(['-f', 'bestaudio/best', '--no-playlist', '--no-part', '-q', '-o', '-', link], false, true);
+    const f = spawn(binPath('ffmpeg'), ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', 'pipe:1'], { windowsHide: true });
+    const part = path.join(ytCacheDir(), 'yt-' + Date.now() + '.part');
+    const file = fs.createWriteStream(part);
+    let head = null;
+    let err = '';
+    let fed = true;
+
+    // 받는 속도는 재생 속도와 상관없이 끝까지 (임시 파일을 빨리 채우기 위해)
+    y.stdout.on('data', (d) => {
+
+        if (!head) {
+
+            head = d.subarray(0, 12);
+
+        }
+
+        file.write(d);
+
+        if (fed) {
+
+            f.stdin.write(d);
+
+        }
+
+    });
+
+    y.stdout.on('end', () => {
+
+        file.end();
+
+        if (fed) {
+
+            f.stdin.end();
+
+        }
+
+    });
+
+    y.stderr.on('data', (d) => {
+
+        err += d.toString();
+
+    });
+
+    f.stdin.on('error', () => {
+
+        // 화면이 듣기를 멈추면 생기는 오류 (무시)
+        fed = false;
+
+    });
+
+    y.on('error', () => writeLog('yt-dlp 를 찾을 수 없습니다 (bin 폴더 확인)'));
+    f.on('error', () => writeLog('ffmpeg 를 찾을 수 없습니다 (bin 폴더 확인)'));
+
+    y.on('close', (code) => {
+
+        if (code && err) {
+
+            writeLog('유튜브 예비 방식 오류:\n' + err.slice(-1500));
+
+        }
+
+        file.on('close', () => {
+
+            if (code !== 0 || !head) {
+
+                fs.rm(part, () => {});
+
+                return;
+
+            }
+
+            const ready = (done) => {
+
+                ytCache[link] = done;
+
+                if (win && !win.isDestroyed()) {
+
+                    win.webContents.send('yt:cached', link, localUrl(done));
+
+                }
+
+            };
+
+            // 앞 몇 바이트로 종류를 본다 (webm / m4a / mp3 는 그대로, 나머지는 MP3 로 바꿔 둔다)
+            let ext = '';
+
+            if (head[0] === 0x1a && head[1] === 0x45) {
+
+                ext = '.webm';
+
+            } else if (head.subarray(4, 8).toString() === 'ftyp') {
+
+                ext = '.m4a';
+
+            } else if (head.subarray(0, 3).toString() === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0)) {
+
+                ext = '.mp3';
+
+            }
+
+            if (ext) {
+
+                const done = part.replace(/\.part$/, ext);
+
+                fs.rename(part, done, (e) => {
+
+                    if (!e) {
+
+                        ready(done);
+
+                    }
+
+                });
+
+                return;
+
+            }
+
+            const done = part.replace(/\.part$/, '.mp3');
+            const c = spawn(binPath('ffmpeg'), ['-hide_banner', '-loglevel', 'error', '-y', '-i', part, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', done], { windowsHide: true });
+
+            c.on('error', () => fs.rm(part, () => {}));
+            c.on('close', (cc) => {
+
+                fs.rm(part, () => {});
+
+                if (cc === 0) {
+
+                    ready(done);
+
+                }
+
+            });
+
+        });
+
+    });
+
+    ytPipeProcs = [y, f];
+
+    return new Response(Readable.toWeb(f.stdout), {
+        status: 200,
+        headers: { 'Content-Type': 'audio/mpeg', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
+    });
+
+}
+
+
+async function radioResponse(id) {
+
+    stopRadio();
+
+    let src = '';
+
+    try {
+
+        src = await resolveRadio(id);
+
+    } catch (e) {
+
+        writeLog('라디오 주소 받기 실패 ' + id + ' : ' + e.message);
+
+        return new Response('', { status: 502 });
+
+    }
+
+    const args = ['-hide_banner', '-loglevel', 'error'];
+
+    // 인터넷 주소일 때만 브라우저처럼 보이게 (내 PC 파일에는 이 옵션이 없다)
+    if (/^https?:/i.test(src)) {
+
+        args.push('-user_agent', UA);
+
+    }
+
+    args.push('-i', src, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', '-f', 'mp3', 'pipe:1');
+
+    const p = spawn(binPath('ffmpeg'), args, { windowsHide: true });
+
+    let err = '';
+
+    p.stderr.on('data', (d) => {
+
+        err += d.toString();
+
+    });
+
+    p.on('error', () => writeLog('ffmpeg 를 찾을 수 없습니다 (bin 폴더 확인)'));
+
+    p.on('close', (code) => {
+
+        if (code && err) {
+
+            writeLog('라디오 재생 오류 ' + id + ' : ' + err.slice(0, 400));
+
+        }
+
+    });
+
+    radioProc = p;
+
+    return new Response(Readable.toWeb(p.stdout), {
+        status: 200,
+        headers: { 'Content-Type': 'audio/mpeg', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
+    });
+
+}
+
+
+// 문제 생겼을 때 원인을 볼 수 있게 기록을 남긴다 (설정 폴더의 log.txt)
+function writeLog(text) {
+
+    try {
+
+        fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), new Date().toISOString() + ' ' + text + '\n');
+
+    } catch (e) {
+
+        // 기록 실패는 무시
+
+    }
+
+}
+
+
+// ---------------------------------------------------------------
+// 유튜브 창: 사이트를 띄워 두고, 보고 있는 영상 주소를 붐박스 링크 칸에 알려 준다
+// ---------------------------------------------------------------
+
+function isVideoUrl(u) {
+
+    return /youtube\.com\/(watch\?|shorts\/|live\/)|youtu\.be\//.test(u);
+
+}
+
+
+function openYoutube(link) {
+
+    if (ytWin && !ytWin.isDestroyed()) {
+
+        if (link && isVideoUrl(link) && ytWin.webContents.getURL() !== link) {
+
+            ytWin.loadURL(link);
+
+        }
+
+        ytWin.show();
+        ytWin.focus();
+
+        return;
+
+    }
+
+    ytWin = new BrowserWindow({
+        width: 1200,
+        height: 820,
+        title: 'YouTube',
+        autoHideMenuBar: true,
+        backgroundColor: '#0f0f0f',
+        webPreferences: { partition: 'persist:youtube', contextIsolation: true, nodeIntegration: false }
+    });
+
+    ytWin.webContents.setUserAgent(UA);
+    ytWin.loadURL(link && isVideoUrl(link) ? link : 'https://www.youtube.com/');
+
+    const report = () => {
+
+        const u = ytWin.webContents.getURL();
+
+        if (isVideoUrl(u) && win && !win.isDestroyed()) {
+
+            win.webContents.send('yt:url', u);
+
+        }
+
+    };
+
+    ytWin.webContents.on('did-navigate', report);
+    ytWin.webContents.on('did-navigate-in-page', report);
+
+    // 새 창(광고 등)은 기본 브라우저로 넘긴다
+    ytWin.webContents.setWindowOpenHandler(({ url }) => {
+
+        shell.openExternal(url);
+
+        return { action: 'deny' };
+
+    });
+
+    ytWin.on('closed', () => {
+
+        ytWin = null;
+
+    });
+
+}
+
+
+function pauseYoutubeWindow() {
+
+    if (ytWin && !ytWin.isDestroyed()) {
+
+        ytWin.webContents.executeJavaScript('document.querySelectorAll("video").forEach((v) => v.pause())').catch(() => {});
+
+    }
+
+}
+
+
+// ---------------------------------------------------------------
+// 녹음: 화면에서 받은 소리(webm)를 ffmpeg 로 MP3 로 바꿔 저장
+// ---------------------------------------------------------------
+
+async function chooseSaveDir() {
+
+    const r = await pickPath(false, {
+        title: '음원 저장 폴더 선택',
+        defaultPath: musicDir(),
+        buttonLabel: '이 폴더에 저장',
+        properties: ['openDirectory', 'createDirectory']
+    });
+
+    if (r.canceled || !r.filePaths.length) {
+
+        return '';
+
+    }
+
+    saveSettings({ saveDir: r.filePaths[0] });
+
+    return r.filePaths[0];
+
+}
+
+
+// 음원 추출: 파일 이름 칸에 영상 제목을 넣어 둔 '저장' 창 (이름은 바꿔도 된다)
+async function chooseSaveFile(title) {
+
+    const safe = String(title).replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'YouTube 음원';
+    const r = await pickPath(true, {
+        title: '음원 저장 - 저장할 곳을 고르고 저장을 누르세요 (파일 이름은 바꿔도 됩니다)',
+        defaultPath: path.join(musicDir(), safe + '.mp3'),
+        buttonLabel: '저장',
+        filters: [{ name: 'MP3', extensions: ['mp3'] }],
+        properties: ['createDirectory', 'showOverwriteConfirmation']
+    });
+
+    if (r.canceled || !r.filePath) {
+
+        return '';
+
+    }
+
+    saveSettings({ saveDir: path.dirname(r.filePath) });
+
+    return r.filePath;
+
+}
+
+
+// 영상 제목만 빨리 받아 오기
+function runYtTitle(link) {
+
+    return new Promise((resolve) => {
+
+        const p = ytSpawn(['--no-playlist', '--skip-download', '--print', '%(title)s', link], false);
+        let out = '';
+
+        p.stdout.on('data', (d) => {
+
+            out += d;
+
+        });
+
+        p.on('error', () => resolve(''));
+        p.on('close', () => resolve(out.trim().split(/\r?\n/)[0] || ''));
+
+    });
+
+}
+
+
+function saveRecording(data, label) {
+
+    return new Promise((resolve) => {
+
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+        const safe = (label || '').replace(/[\\/:*?"<>|]/g, '').slice(0, 40).trim();
+        const name = '녹음 ' + stamp + (safe ? ' ' + safe : '') + '.mp3';
+        const out = path.join(musicDir(), name);
+        const tmp = path.join(os.tmpdir(), 'boombox-rec-' + Date.now() + '.webm');
+
+        fs.writeFileSync(tmp, Buffer.from(data));
+
+        const p = spawn(binPath('ffmpeg'), ['-y', '-hide_banner', '-loglevel', 'error', '-i', tmp, '-vn', '-c:a', 'libmp3lame', '-b:a', '192k', out], { windowsHide: true });
+        let err = '';
+
+        p.stderr.on('data', (x) => {
+
+            err += x.toString();
+
+        });
+
+        p.on('error', () => resolve({ ok: false, error: 'ffmpeg 를 찾을 수 없습니다 (bin 폴더 확인)' }));
+
+        p.on('close', (code) => {
+
+            fs.rm(tmp, () => {});
+
+            if (code === 0) {
+
+                resolve({ ok: true, name: name, url: localUrl(out), path: out, type: 'MP3' });
+
+            } else {
+
+                writeLog('녹음 저장 실패: ' + err.slice(0, 400));
+                resolve({ ok: false, error: '녹음 저장에 실패했습니다' });
+
+            }
+
+        });
+
+    });
+
+}
+
+
+// ---------------------------------------------------------------
+// IPC: 렌더러(화면)에서 요청하는 기능들
+// ---------------------------------------------------------------
+
+// 예전에 넣은 앨범 사진 파일 지우기
+function removeCover() {
+
+    if (settings.cover) {
+
+        try {
+
+            fs.unlinkSync(settings.cover);
+
+        } catch (e) {
+
+            // 이미 없음
+
+        }
+
+    }
+
+}
+
+
+function localUrl(file) {
+
+    return 'proxy://file/?p=' + encodeURIComponent(file);
+
+}
+
+
+function listMp3(dir, out) {
+
+    let entries = [];
+
+    try {
+
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+
+    } catch (e) {
+
+        return out;
+
+    }
+
+    for (const e of entries) {
+
+        const full = path.join(dir, e.name);
+
+        if (e.isDirectory()) {
+
+            listMp3(full, out);
+
+        } else if (/\.mp3$/i.test(e.name)) {
+
+            out.push({ name: e.name, url: localUrl(full), path: full, type: 'MP3' });
+
+        }
+
+    }
+
+    return out;
+
+}
+
+
+// M3U / M3U8 재생목록 파일을 읽어 곡 목록으로
+function readPlaylist(file) {
+
+    const base = path.dirname(file);
+    let text = '';
+
+    try {
+
+        text = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+
+    } catch (err) {
+
+        return { ok: false, error: '읽지 못했습니다: ' + err.message };
+
+    }
+
+    const items = [];
+    let title = '';
+    let len = 0;
+    let missing = 0;
+
+    for (const raw of text.split(/\r?\n/)) {
+
+        const line = raw.trim();
+
+        if (!line) {
+
+            continue;
+
+        }
+
+        if (line.startsWith('#EXTINF:')) {
+
+            const m = line.match(/^#EXTINF:(-?\d+)[^,]*,(.*)$/);
+
+            len = m ? Math.max(0, parseInt(m[1], 10)) : 0;
+            title = m ? m[2].trim() : '';
+
+            continue;
+
+        }
+
+        if (line.startsWith('#')) {
+
+            continue;
+
+        }
+
+        if (/^https?:\/\//i.test(line)) {
+
+            items.push({ type: 'YT', name: title || line, link: line, url: '', len: len });
+
+        } else {
+
+            const p = path.resolve(base, line.replace(/^file:\/\/\/?/i, ''));
+
+            if (fs.existsSync(p)) {
+
+                items.push({ type: 'MP3', name: title || path.basename(p), path: p, url: localUrl(p), len: len });
+
+            } else {
+
+                missing++;
+
+            }
+
+        }
+
+        title = '';
+        len = 0;
+
+    }
+
+    return { ok: true, name: path.basename(file, path.extname(file)), items: items, missing: missing };
+
+}
+
+
+// ---------------------------------------------------------------
+// 파일 고르기 창: 스킨 색으로 된 프로그램 안 창 (윈도우 창은 원할 때만)
+// pickPath(true) = 저장 창 { canceled, filePath }
+// pickPath(false) = 열기 창 { canceled, filePaths }
+// ---------------------------------------------------------------
+
+let pickSeq = 0;
+const pickWait = {};
+
+
+function nativePick(save, opts) {
+
+    return save ? dialog.showSaveDialog(win, opts) : dialog.showOpenDialog(win, opts);
+
+}
+
+
+async function pickPath(save, opts) {
+
+    if (!win || win.isDestroyed()) {
+
+        return save ? { canceled: true } : { canceled: true, filePaths: [] };
+
+    }
+
+    const props = opts.properties || [];
+    const exts = [];
+
+    for (const f of opts.filters || []) {
+
+        exts.push(...f.extensions.map((x) => x.toLowerCase()));
+
+    }
+
+    const req = {
+        save: save,
+        title: opts.title || '',
+        button: opts.buttonLabel || (save ? '저장' : '열기'),
+        folder: props.includes('openDirectory'),
+        multi: props.includes('multiSelections'),
+        exts: exts,
+        kind: (opts.filters && opts.filters[0] && opts.filters[0].name) || '',
+        start: opts.defaultPath || settings.pickDir || app.getPath('music')
+    };
+
+    if (settings.nativeDialogs) {
+
+        return nativePick(save, opts);
+
+    }
+
+    const r = await new Promise((resolve) => {
+
+        const id = ++pickSeq;
+
+        pickWait[id] = resolve;
+        win.webContents.send('picker:open', id, req);
+
+    });
+
+    // 창 아래 '윈도우 창으로 열기' 를 누른 경우
+    if (r && r.native) {
+
+        return nativePick(save, Object.assign({}, opts, { defaultPath: r.dir || opts.defaultPath }));
+
+    }
+
+    if (r && r.dir) {
+
+        saveSettings({ pickDir: r.dir });
+
+    }
+
+    if (save) {
+
+        return r && r.path ? { canceled: false, filePath: r.path } : { canceled: true };
+
+    }
+
+    return r && r.paths && r.paths.length ? { canceled: false, filePaths: r.paths } : { canceled: true, filePaths: [] };
+
+}
+
+
+// 바로가기: 자주 쓰는 폴더와 드라이브
+function pickPlaces() {
+
+    const list = [];
+    const add = (name, key) => {
+
+        try {
+
+            const p = app.getPath(key);
+
+            if (fs.existsSync(p)) {
+
+                list.push({ name: name, path: p, icon: key });
+
+            }
+
+        } catch (e) {
+
+            // 없는 폴더는 건너뜀
+
+        }
+
+    };
+
+    add('음악', 'music');
+    add('다운로드', 'downloads');
+    add('바탕 화면', 'desktop');
+    add('문서', 'documents');
+    add('사진', 'pictures');
+    add('동영상', 'videos');
+    add('내 폴더', 'home');
+
+    if (process.platform === 'win32') {
+
+        for (const c of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
+
+            if (fs.existsSync(c + ':\\')) {
+
+                list.push({ name: '로컬 디스크 (' + c + ':)', path: c + ':\\', icon: 'drive' });
+
+            }
+
+        }
+
+    } else {
+
+        list.push({ name: '컴퓨터 (/)', path: '/', icon: 'drive' });
+
+    }
+
+    return list;
+
+}
+
+
+// 폴더 안 목록 (폴더 먼저, 이름 순 · 숨김 파일 제외 · 고른 확장자만)
+function pickList(dir, exts, folderOnly) {
+
+    let entries = [];
+
+    try {
+
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+
+    } catch (e) {
+
+        return { ok: false, error: '폴더를 열 수 없습니다', dir: dir };
+
+    }
+
+    const dirs = [];
+    const files = [];
+
+    for (const e of entries) {
+
+        if (/^[.$]/.test(e.name) || /^(System Volume Information|desktop\.ini|thumbs\.db)$/i.test(e.name)) {
+
+            continue;
+
+        }
+
+        const full = path.join(dir, e.name);
+        let isDir = e.isDirectory();
+
+        if (e.isSymbolicLink()) {
+
+            try {
+
+                isDir = fs.statSync(full).isDirectory();
+
+            } catch (err) {
+
+                continue;
+
+            }
+
+        }
+
+        if (isDir) {
+
+            dirs.push({ name: e.name, path: full, dir: true });
+
+        } else if (!folderOnly) {
+
+            const ext = path.extname(e.name).slice(1).toLowerCase();
+
+            if (exts.length === 0 || exts.includes(ext) || exts.includes('*')) {
+
+                let size = 0;
+
+                try {
+
+                    size = fs.statSync(full).size;
+
+                } catch (err) {
+
+                    size = 0;
+
+                }
+
+                files.push({ name: e.name, path: full, dir: false, size: size });
+
+            }
+
+        }
+
+    }
+
+    const byName = (a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true, sensitivity: 'base' });
+
+    dirs.sort(byName);
+    files.sort(byName);
+
+    const parent = path.dirname(dir);
+
+    return { ok: true, dir: dir, parent: parent !== dir ? parent : '', sep: path.sep, items: dirs.concat(files) };
+
+}
+
+
+function setupIpc() {
+
+    ipcMain.handle('settings:load', () => settings);
+
+    // 파일 고르기 창
+    ipcMain.on('picker:done', (e, id, r) => {
+
+        const f = pickWait[id];
+
+        delete pickWait[id];
+
+        if (f) {
+
+            f(r || {});
+
+        }
+
+    });
+    ipcMain.handle('picker:places', () => pickPlaces());
+    ipcMain.handle('picker:list', (e, dir, exts, folderOnly) => pickList(dir, exts || [], !!folderOnly));
+    ipcMain.handle('picker:start', (e, p) => {
+
+        // 시작 위치: 폴더면 그대로, 파일 경로면 그 폴더 + 이름, 없으면 위로 올라가며 찾는다
+        let dir = p || app.getPath('music');
+        let name = '';
+
+        try {
+
+            if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+
+                return { dir: dir, name: '' };
+
+            }
+
+        } catch (err) {
+
+            // 아래에서 처리
+
+        }
+
+        name = path.basename(dir);
+        dir = path.dirname(dir);
+
+        while (dir && !fs.existsSync(dir) && path.dirname(dir) !== dir) {
+
+            dir = path.dirname(dir);
+
+        }
+
+        return { dir: fs.existsSync(dir) ? dir : app.getPath('home'), name: name };
+
+    });
+    ipcMain.handle('picker:exists', (e, p) => fs.existsSync(p));
+    ipcMain.handle('picker:mkdir', (e, dir, name) => {
+
+        const p = path.join(dir, String(name || '').replace(/[\\/:*?"<>|]/g, '').trim());
+
+        try {
+
+            fs.mkdirSync(p);
+
+            return { ok: true, path: p };
+
+        } catch (err) {
+
+            return { ok: false, error: '새 폴더를 만들 수 없습니다' };
+
+        }
+
+    });
+    ipcMain.on('app:version', (e) => {
+
+        e.returnValue = app.getVersion();
+
+    });
+
+    ipcMain.handle('settings:save', (e, data) => {
+
+        saveSettings(data);
+
+        return true;
+
+    });
+
+    ipcMain.handle('files:open', async () => {
+
+        const r = await pickPath(false, {
+            title: 'MP3 파일 추가',
+            properties: ['openFile', 'multiSelections'],
+            filters: [{ name: 'MP3', extensions: ['mp3'] }]
+        });
+
+        if (r.canceled) {
+
+            return [];
+
+        }
+
+        return r.filePaths.map((p) => ({ name: path.basename(p), url: localUrl(p), path: p, type: 'MP3' }));
+
+    });
+
+    // 재생목록 저장: 다른 플레이어에서도 열리는 M3U8 (UTF-8) 형식
+    ipcMain.handle('pl:save', async (e, items) => {
+
+        const dir = settings.plDir && fs.existsSync(settings.plDir) ? settings.plDir : musicDir();
+        const r = await pickPath(true, {
+            title: '재생목록 저장',
+            defaultPath: path.join(dir, '내 재생목록.m3u8'),
+            filters: [{ name: '재생목록', extensions: ['m3u8', 'm3u'] }]
+        });
+
+        if (r.canceled || !r.filePath) {
+
+            return null;
+
+        }
+
+        const lines = ['#EXTM3U'];
+
+        for (const t of items) {
+
+            const where = t.type === 'YT' ? t.link : t.path;
+
+            if (!where) {
+
+                continue;
+
+            }
+
+            lines.push('#EXTINF:' + (Math.round(t.len) || -1) + ',' + String(t.name || '').replace(/[\r\n]/g, ' '));
+            lines.push(where);
+
+        }
+
+        try {
+
+            fs.writeFileSync(r.filePath, lines.join('\r\n') + '\r\n', 'utf8');
+
+        } catch (err) {
+
+            writeLog('재생목록 저장 실패: ' + err.message);
+
+            return { ok: false, error: '저장하지 못했습니다: ' + err.message };
+
+        }
+
+        saveSettings({ plDir: path.dirname(r.filePath) });
+
+        return { ok: true, name: path.basename(r.filePath, path.extname(r.filePath)), count: (lines.length - 1) / 2 };
+
+    });
+
+    // 재생목록 불러오기: 저장했던 M3U/M3U8 을 읽어 곡 목록으로 돌려준다
+    ipcMain.handle('pl:load', async () => {
+
+        const dir = settings.plDir && fs.existsSync(settings.plDir) ? settings.plDir : musicDir();
+        const r = await pickPath(false, {
+            title: '재생목록 불러오기',
+            defaultPath: dir,
+            properties: ['openFile'],
+            filters: [{ name: '재생목록', extensions: ['m3u8', 'm3u'] }]
+        });
+
+        if (r.canceled || !r.filePaths.length) {
+
+            return null;
+
+        }
+
+        const file = r.filePaths[0];
+        const res = readPlaylist(file);
+
+        if (res.ok) {
+
+            saveSettings({ plDir: path.dirname(file) });
+
+        }
+
+        return res;
+
+    });
+
+    // 앨범 사진: 사진을 골라 설정 폴더에 복사해 두고 그 주소를 돌려준다
+    ipcMain.handle('cover:pick', async () => {
+
+        const r = await pickPath(false, {
+            title: '앨범 사진 고르기',
+            properties: ['openFile'],
+            filters: [{ name: '사진', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'] }]
+        });
+
+        if (r.canceled || !r.filePaths.length) {
+
+            return null;
+
+        }
+
+        const dir = app.getPath('userData');
+        const dest = path.join(dir, 'cover-' + Date.now() + path.extname(r.filePaths[0]).toLowerCase());
+
+        try {
+
+            fs.copyFileSync(r.filePaths[0], dest);
+
+        } catch (e) {
+
+            writeLog('앨범 사진 복사 실패: ' + e.message);
+
+            return null;
+
+        }
+
+        removeCover();
+        saveSettings({ cover: dest });
+
+        return localUrl(dest);
+
+    });
+
+    ipcMain.handle('cover:reset', () => {
+
+        removeCover();
+        saveSettings({ cover: null });
+
+        return true;
+
+    });
+
+    ipcMain.handle('cover:get', () => {
+
+        return settings.cover && fs.existsSync(settings.cover) ? localUrl(settings.cover) : null;
+
+    });
+
+    // 탐색기에서 끌어다 놓은 파일 · 폴더 → 곡 목록 (재생목록 파일이면 그 목록)
+    ipcMain.handle('files:dropped', (e, paths) => {
+
+        const out = [];
+
+        for (const p of paths || []) {
+
+            let st = null;
+
+            try {
+
+                st = fs.statSync(p);
+
+            } catch (err) {
+
+                continue;
+
+            }
+
+            if (st.isDirectory()) {
+
+                listMp3(p, out);
+
+            } else if (/\.mp3$/i.test(p)) {
+
+                out.push({ name: path.basename(p), url: localUrl(p), path: p, type: 'MP3' });
+
+            } else if (/\.m3u8?$/i.test(p) && paths.length === 1) {
+
+                return { playlist: readPlaylist(p) };
+
+            }
+
+        }
+
+        return { items: out };
+
+    });
+
+    ipcMain.handle('folder:open', async () => {
+
+        const r = await pickPath(false, {
+            title: '폴더 가져오기',
+            properties: ['openDirectory']
+        });
+
+        if (r.canceled || r.filePaths.length === 0) {
+
+            return [];
+
+        }
+
+        return listMp3(r.filePaths[0], []);
+
+    });
+
+    ipcMain.handle('skin:set', (e, skin) => {
+
+        saveSettings({ skin: skin });
+
+        const base = SKINS[skin] || SKINS.skin1;
+        const [w] = win.getContentSize();
+        const h = Math.round(w * base.height / base.width);
+
+        if (isMaximized()) {
+
+            placeFull();
+
+        } else {
+
+            win.setAspectRatio(base.width / base.height);
+            win.setContentSize(w, h);
+
+        }
+
+        return true;
+
+    });
+
+    // 창 끌어서 옮기기: 모양 창이라 직접 마우스 위치를 따라간다
+    ipcMain.on('win:drag-start', () => {
+
+        const c = screen.getCursorScreenPoint();
+        const [x, y] = win.getPosition();
+        const [w, h] = win.getSize();
+
+        clearInterval(dragTimer);
+
+        dragTimer = setInterval(() => {
+
+            const p = screen.getCursorScreenPoint();
+
+            win.setBounds({ x: x + p.x - c.x, y: y + p.y - c.y, width: w, height: h });
+
+        }, 10);
+
+    });
+
+    ipcMain.on('win:drag-end', () => {
+
+        clearInterval(dragTimer);
+        dragTimer = null;
+
+    });
+
+    // Ctrl + 마우스 휠: 비율 그대로 확대 / 축소
+    ipcMain.on('win:zoom', (e, d) => {
+
+        const b = SKINS[settings.skin] || SKINS.skin1;
+        const [w] = win.getContentSize();
+        const area = screen.getDisplayMatching(win.getBounds()).workAreaSize;
+        let scale = w / b.width + d;
+
+        scale = Math.max(0.35, Math.min(scale, area.width / b.width, area.height / b.height));
+
+        win.setContentSize(Math.round(b.width * scale), Math.round(b.height * scale));
+        saveSettings({ scale: scale, maximized: false });
+
+    });
+
+    ipcMain.on('win:minimize', () => win.minimize());
+    ipcMain.on('win:maximize', () => toggleMaximize());
+
+    // 글자 칸 오른쪽 버튼: 잘라내기 · 복사 · 붙여넣기
+    ipcMain.on('win:edit-menu', () => {
+
+        Menu.buildFromTemplate([
+            { label: '잘라내기', role: 'cut' },
+            { label: '복사', role: 'copy' },
+            { label: '붙여넣기', role: 'paste' },
+            { type: 'separator' },
+            { label: '모두 선택', role: 'selectAll' }
+        ]).popup({ window: win });
+
+    });
+    // EJECT 를 누르면 뜨는 작은 메뉴
+    ipcMain.on('pl:popup', () => {
+
+        Menu.buildFromTemplate([
+            { label: '재생목록 불러오기...', click: () => win.webContents.send('pl:menu', 'load') },
+            { label: '재생목록 저장하기...', click: () => win.webContents.send('pl:menu', 'save') }
+        ]).popup({ window: win });
+
+    });
+    ipcMain.on('win:close', () => win.close());
+
+    ipcMain.on('win:menu', () => {
+
+        const menu = Menu.buildFromTemplate([
+            { label: '스킨 1 · 라디오 붐박스', type: 'radio', checked: settings.skin === 'skin1', click: () => win.webContents.send('skin:change', 'skin1') },
+            { label: '스킨 2 · MP3 & YouTube', type: 'radio', checked: settings.skin === 'skin2', click: () => win.webContents.send('skin:change', 'skin2') },
+            { type: 'separator' },
+            { label: '재생목록 저장하기... (Ctrl+S)', click: () => win.webContents.send('pl:menu', 'save') },
+            { label: '재생목록 불러오기... (Ctrl+O)', click: () => win.webContents.send('pl:menu', 'load') },
+            { type: 'separator' },
+            { label: '도움말 (F1)', click: () => win.webContents.send('help:toggle') },
+            { label: '새 버전 확인...', click: () => checkUpdate(true) },
+            { label: 'yt-dlp 업데이트', click: () => updateYtdlp(true) },
+            { label: '문제 기록(log.txt) 열기', click: () => shell.openPath(path.join(app.getPath('userData'), 'log.txt')) },
+            { type: 'separator' },
+            { label: '항상 위에 표시', type: 'checkbox', checked: win.isAlwaysOnTop(), click: (m) => win.setAlwaysOnTop(m.checked) },
+            { label: isMaximized() ? '원래 크기로' : '최대 크기로', click: () => toggleMaximize() },
+            { label: '앨범 사진 바꾸기...', enabled: settings.skin === 'skin2', click: () => win.webContents.send('cover:menu', 'pick') },
+            { label: '앨범 사진 원래대로', enabled: settings.skin === 'skin2' && !!settings.cover, click: () => win.webContents.send('cover:menu', 'reset') },
+            { type: 'separator' },
+            { label: '파일 고르기를 윈도우 창으로', type: 'checkbox', checked: !!settings.nativeDialogs, click: (m) => saveSettings({ nativeDialogs: m.checked }) },
+            { label: '유튜브를 프로그램 안 창으로 열기', type: 'checkbox', checked: !!settings.ytInside, click: (m) => saveSettings({ ytInside: m.checked }) },
+            { label: '음원 저장 폴더 열기', click: () => shell.openPath(musicDir()) },
+            { label: '음원 저장 폴더 바꾸기...', click: () => chooseSaveDir() },
+            { type: 'separator' },
+            { label: '최소화', click: () => win.minimize() },
+            { label: '종료', click: () => win.close() }
+        ]);
+
+        menu.popup({ window: win });
+
+    });
+
+    // 유튜브 사이트 창 띄우기 / 그 창의 영상 멈추기
+    // 유튜브: 기본은 PC 의 기본 브라우저(로그인된 크롬 · 엣지 등)로 연다
+    ipcMain.handle('yt:browse', (e, link) => {
+
+        if (settings.ytInside) {
+
+            openYoutube(link);
+
+            return 'inside';
+
+        }
+
+        const isVideo = /(youtube\.com\/(watch\?|shorts\/)|youtu\.be\/)/.test(link || '');
+
+        shell.openExternal(isVideo ? link : 'https://www.youtube.com/');
+
+        return 'browser';
+
+    });
+
+    // 복사해 둔 유튜브 주소를 읽어 온다 (브라우저에서 주소를 복사하고 돌아오면 자동으로 링크 칸에)
+    ipcMain.handle('clip:read', () => clipboard.readText());
+    ipcMain.on('yt:pause-browser', () => pauseYoutubeWindow());
+
+    // 채널 찾기: 이 방송이 실제로 잡히는지 확인 (주소 받기 + 첫 응답)
+    ipcMain.handle('radio:check', async (e, id) => {
+
+        try {
+
+            const src = await resolveRadio(id);
+
+            if (!/^https?:/i.test(src)) {
+
+                return { ok: fs.existsSync(src) };
+
+            }
+
+            const ctl = new AbortController();
+            const timer = setTimeout(() => ctl.abort(), 6000);
+            const res = await net.fetch(src, { headers: { 'User-Agent': UA }, signal: ctl.signal });
+
+            clearTimeout(timer);
+
+            return { ok: res.ok };
+
+        } catch (err) {
+
+            writeLog('채널 확인 실패 ' + id + ' : ' + err.message);
+
+            return { ok: false };
+
+        }
+
+    });
+
+    // 라디오 끄기
+    ipcMain.on('radio:stop', () => stopRadio());
+
+    // 녹음 저장
+    ipcMain.handle('rec:save', (e, data, label) => saveRecording(data, label));
+
+    // 유튜브: 재생용 오디오 주소와 제목 얻기
+    ipcMain.handle('yt:info', (e, link) => runYtInfo(link));
+
+    // 이미 다 받아 둔 유튜브 소리가 있으면 그 파일 주소 (바로 틀고 옮겨 듣기 가능)
+    ipcMain.handle('yt:cache-get', (e, link) => (ytCache[link] && fs.existsSync(ytCache[link]) ? localUrl(ytCache[link]) : null));
+
+    // 유튜브: 음원 추출 (MP3 저장) - 추출할 때마다 저장 폴더를 고른다 (지난번 폴더가 기본)
+    ipcMain.handle('yt:extract', async (e, link, title) => {
+
+        // 제목을 모르면 먼저 물어본다 (파일 이름 칸에 미리 넣어 두기 위해)
+        if (!title) {
+
+            title = await runYtTitle(link);
+
+        }
+
+        const out = await chooseSaveFile(title || 'YouTube 음원');
+
+        if (!out) {
+
+            return { ok: false, cancel: true, error: '음원 추출을 취소했습니다' };
+
+        }
+
+        return runYtExtract(link, false, out);
+
+    });
+
+}
+
+
+function musicDir() {
+
+    // 사용자가 고른 저장 폴더가 있으면 그곳, 없으면 내 음악\Boombox Player
+    const dir = settings && settings.saveDir ? settings.saveDir : path.join(app.getPath('music'), 'Boombox Player');
+
+    fs.mkdirSync(dir, { recursive: true });
+
+    return dir;
+
+}
+
+
+// yt-dlp 공통 설정
+// 유튜브는 2025년부터 자바스크립트 실행기가 있어야 주소를 풀 수 있다.
+// bin 에 deno.exe 가 있으면 그것을, 없으면 이 프로그램에 들어 있는 Node(Electron) 를 쓴다.
+// plain = true 이면 실행기 없이 0.1 버전과 같은 방식 (실패했을 때 다시 시도용)
+function ytBaseArgs(plain) {
+
+    const args = ['--encoding', 'utf-8'];
+
+    if (!plain) {
+
+        const deno = binPath('deno');
+
+        if (path.isAbsolute(deno)) {
+
+            args.push('--js-runtimes', 'deno:' + deno);
+
+        }
+
+        args.push('--js-runtimes', 'node:' + process.execPath);
+
+    }
+
+    const ffmpeg = binPath('ffmpeg');
+
+    if (path.isAbsolute(ffmpeg)) {
+
+        args.push('--ffmpeg-location', path.dirname(ffmpeg));
+
+    }
+
+    return args;
+
+}
+
+
+function ytSpawn(args, plain, binary) {
+
+    const env = Object.assign({}, process.env, { PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' });
+
+    if (!plain) {
+
+        env.ELECTRON_RUN_AS_NODE = '1';
+
+    }
+
+    const p = spawn(binPath('yt-dlp'), ytBaseArgs(plain).concat(args), { windowsHide: true, env: env });
+
+    // 소리 데이터를 그대로 받을 때(binary)는 글자로 바꾸지 않는다
+    if (!binary) {
+
+        p.stdout.setEncoding('utf8');
+
+    }
+
+    p.stderr.setEncoding('utf8');
+
+    return p;
+
+}
+
+
+function ytError(err, fallback) {
+
+    writeLog('yt-dlp 오류:\n' + err.slice(-1500));
+
+    const line = err.split(/\r?\n/).filter((l) => l.indexOf('ERROR') >= 0).pop();
+
+    return (line || fallback).replace(/^ERROR:\s*/, '').slice(0, 140);
+
+}
+
+
+function runYtInfo(link, plain) {
+
+    return new Promise((resolve) => {
+
+        const args = ['-f', 'bestaudio/best', '--no-playlist', '--print', '%(title)s', '--print', '%(duration)s', '--print', '%(http_headers)j', '-g', link];
+        const p = ytSpawn(args, plain);
+        const t0 = Date.now();
+        let out = '';
+        let err = '';
+
+        p.stdout.on('data', (d) => {
+
+            out += d;
+
+        });
+
+        p.stderr.on('data', (d) => {
+
+            err += d.toString();
+
+        });
+
+        p.on('error', () => resolve({ ok: false, error: 'yt-dlp 프로그램을 찾을 수 없습니다 (bin 폴더 확인)' }));
+
+        p.on('close', (code) => {
+
+            // 정보 받는 데 걸린 시간 (느릴 때 원인 찾기용)
+            writeLog('유튜브 정보 ' + (Date.now() - t0) + 'ms : ' + link);
+
+            const lines = out.trim().split(/\r?\n/);
+
+            if (code === 0 && lines.length >= 3) {
+
+                const direct = lines[lines.length - 1];
+                let hdr = '';
+
+                // 유튜브 주소는 yt-dlp 가 쓴 것과 같은 머리글(User-Agent 등)로 열어야 열린다
+                if (lines.length >= 4 && lines[2].charAt(0) === '{') {
+
+                    hdr = '&h=' + encodeURIComponent(lines[2]);
+
+                }
+
+                // HLS(m3u8) 같은 조각 방송은 소리 태그가 바로 못 여므로 예비 방식으로 바로 흘린다
+                const piece = /\.m3u8|manifest|\/hls\//i.test(direct);
+
+                resolve({
+                    ok: true,
+                    title: lines[0],
+                    duration: parseInt(lines[1], 10) || 0,
+                    url: piece
+                        ? 'proxy://ytpipe/?u=' + encodeURIComponent(link)
+                        : 'proxy://stream/?u=' + encodeURIComponent(direct) + hdr + '&l=' + encodeURIComponent(link)
+                });
+
+            } else {
+
+                const e = ytError(err, '유튜브 정보를 가져오지 못했습니다');
+
+                // 실행기 방식이 실패하면 예전(0.1) 방식으로 한 번 더
+                if (!plain) {
+
+                    writeLog('실행기 방식 실패, 기본 방식으로 다시 시도');
+                    resolve(runYtInfo(link, true));
+
+                } else {
+
+                    resolve({ ok: false, error: e });
+
+                }
+
+            }
+
+        });
+
+    });
+
+}
+
+
+function runYtExtract(link, plain, outFile) {
+
+    return new Promise((resolve) => {
+
+        const dir = musicDir();
+
+        // 고른 파일 이름 그대로 (yt-dlp 이름 틀에서 % 는 %% 로 써야 한다)
+        const tmpl = outFile
+            ? outFile.replace(/\.mp3$/i, '').replace(/%/g, '%%') + '.%(ext)s'
+            : path.join(dir, '%(title)s.%(ext)s');
+        const args = [
+            '-x', '--audio-format', 'mp3', '--audio-quality', '0',
+            '--no-playlist', '--newline', '--force-overwrites',
+            '-o', tmpl,
+            '--print', 'after_move:filepath',
+            // --print 를 쓰면 진행 표시가 꺼지므로, 진행률을 따로 한 줄씩 받는다
+            '--progress',
+            '--progress-template', 'download:DL %(progress.downloaded_bytes)s/%(progress.total_bytes)s/%(progress.total_bytes_estimate)s/%(progress.fragment_index)s/%(progress.fragment_count)s'
+        ];
+
+        args.push(link);
+
+        const p = ytSpawn(args, plain);
+        let saved = '';
+        let rest = '';
+        let err = '';
+
+        p.stdout.on('data', (d) => {
+
+            const lines = (rest + d).split(/\r?\n/);
+
+            rest = lines.pop();
+
+            for (const line of lines) {
+
+                const m = line.match(/\[download\]\s+([\d.]+)%/);
+                const dl = line.match(/^DL (\S+)\/(\S+)\/(\S+)\/(\S+)\/(\S+)/);
+
+                if (dl) {
+
+                    const got = parseFloat(dl[1]);
+                    const total = parseFloat(dl[2]) || parseFloat(dl[3]);
+                    const fi = parseFloat(dl[4]);
+                    const fc = parseFloat(dl[5]);
+                    let pct = -1;
+
+                    if (total > 0 && got >= 0) {
+
+                        pct = got / total * 100;
+
+                    } else if (fc > 0) {
+
+                        pct = fi / fc * 100;
+
+                    }
+
+                    if (pct >= 0) {
+
+                        // 내려받기가 끝나면 MP3 로 바꾸는 중(101)으로 표시
+                        win.webContents.send('yt:progress', pct >= 100 ? 101 : Math.floor(pct));
+
+                    }
+
+                } else if (m) {
+
+                    win.webContents.send('yt:progress', Math.floor(parseFloat(m[1])));
+
+                } else if (line.indexOf('[ExtractAudio]') >= 0) {
+
+                    // 내려받기 끝, MP3 로 바꾸는 중
+                    win.webContents.send('yt:progress', 101);
+
+                } else if (/\.mp3$/i.test(line.trim())) {
+
+                    saved = line.trim();
+
+                }
+
+            }
+
+        });
+
+        p.stderr.on('data', (d) => {
+
+            err += d;
+
+        });
+
+        p.on('error', () => resolve({ ok: false, error: 'yt-dlp 프로그램을 찾을 수 없습니다 (bin 폴더 확인)' }));
+
+        p.on('close', (code) => {
+
+            if (/\.mp3$/i.test(rest.trim())) {
+
+                saved = rest.trim();
+
+            }
+
+            if (code === 0 && saved && fs.existsSync(saved)) {
+
+                resolve({ ok: true, name: path.basename(saved), url: localUrl(saved), path: saved, type: 'MP3' });
+
+            } else {
+
+                const e = ytError(err, '음원 추출에 실패했습니다');
+
+                if (!plain) {
+
+                    writeLog('실행기 방식 실패, 기본 방식으로 다시 시도');
+                    resolve(runYtExtract(link, true, outFile));
+
+                } else {
+
+                    resolve({ ok: false, error: e });
+
+                }
+
+            }
+
+        });
+
+    });
+
+}
+
+
+// ---------------------------------------------------------------
+// 시작
+// ---------------------------------------------------------------
+// 새 버전 알림 (GitHub 릴리스)
+// 켤 때 한 번 조용히 확인하고, 메뉴에서 직접 확인할 수도 있다
+// ---------------------------------------------------------------
+
+const UPDATE_REPO = 'hp7256/coconut-mp3';
+
+
+// '0.3.10' 과 '0.3.9' 같은 버전 비교 (a 가 크면 양수)
+function compareVersion(a, b) {
+
+    const pa = String(a).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+
+        const d = (pa[i] || 0) - (pb[i] || 0);
+
+        if (d !== 0) {
+
+            return d;
+
+        }
+
+    }
+
+    return 0;
+
+}
+
+
+async function checkUpdate(manual) {
+
+    let rel = null;
+
+    try {
+
+        const res = await net.fetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', {
+            headers: { 'Accept': 'application/vnd.github+json', 'User-Agent': 'cocoNut-MP3' }
+        });
+
+        if (!res.ok) {
+
+            throw new Error('HTTP ' + res.status);
+
+        }
+
+        rel = await res.json();
+
+    } catch (e) {
+
+        writeLog('업데이트 확인 실패 ' + e.message);
+
+        if (manual && win) {
+
+            dialog.showMessageBox(win, { type: 'warning', title: '업데이트 확인', message: '새 버전 정보를 가져오지 못했습니다.', detail: '인터넷 연결을 확인해 주세요.' });
+
+        }
+
+        return;
+
+    }
+
+    const latest = String(rel.tag_name || '').replace(/^v/i, '');
+    const current = app.getVersion();
+
+    if (!latest || compareVersion(latest, current) <= 0) {
+
+        if (manual && win) {
+
+            dialog.showMessageBox(win, { type: 'info', title: '업데이트 확인', message: '지금 최신 버전입니다. (' + current + ')' });
+
+        }
+
+        return;
+
+    }
+
+    // 켤 때 확인에서는 "이 버전 건너뛰기" 한 버전은 다시 묻지 않는다
+    if (!manual && settings.skipVersion === latest) {
+
+        return;
+
+    }
+
+    if (!win) {
+
+        return;
+
+    }
+
+    const r = await dialog.showMessageBox(win, {
+        type: 'info',
+        title: '새 버전',
+        message: 'cocoNut MP3 새 버전 ' + latest + ' 이(가) 나왔습니다.',
+        detail: '지금 버전: ' + current + '\n\n' + String(rel.body || '').slice(0, 600),
+        buttons: ['내려받기', '나중에', '이 버전 건너뛰기'],
+        defaultId: 0,
+        cancelId: 1
+    });
+
+    if (r.response === 0) {
+
+        // 압축 파일이 있으면 바로 받기, 없으면 릴리스 페이지
+        const zip = (rel.assets || []).find((a) => /\.zip$/i.test(a.name));
+
+        shell.openExternal(zip ? zip.browser_download_url : rel.html_url);
+
+    } else if (r.response === 2) {
+
+        saveSettings({ skipVersion: latest });
+
+    }
+
+}
+
+
+// ---------------------------------------------------------------
+// yt-dlp 스스로 업데이트 (유튜브가 바뀌면 yt-dlp 도 자주 새로 나온다)
+// 켤 때는 7일에 한 번만, 메뉴에서는 바로
+// ---------------------------------------------------------------
+
+function updateYtdlp(manual) {
+
+    const week = 7 * 24 * 60 * 60 * 1000;
+
+    if (!manual && settings.ytdlpChecked && Date.now() - settings.ytdlpChecked < week) {
+
+        return;
+
+    }
+
+    let out = '';
+    let p = null;
+    let failed = false;
+
+    try {
+
+        p = spawn(binPath('yt-dlp'), ['-U'], { windowsHide: true });
+
+    } catch (e) {
+
+        writeLog('yt-dlp 업데이트 실행 실패 ' + e.message);
+        return;
+
+    }
+
+    p.stdout.on('data', (d) => {
+
+        out += d;
+
+    });
+
+    p.stderr.on('data', (d) => {
+
+        out += d;
+
+    });
+
+    p.on('error', (e) => {
+
+        failed = true;
+        writeLog('yt-dlp 업데이트 실행 실패 ' + e.message);
+
+        if (manual && win) {
+
+            dialog.showMessageBox(win, { type: 'warning', title: 'yt-dlp 업데이트', message: 'yt-dlp 를 찾지 못했습니다.' });
+
+        }
+
+    });
+
+    p.on('close', (code) => {
+
+        // 실행조차 못 한 경우는 위(error)에서 이미 알렸다
+        if (failed) {
+
+            return;
+
+        }
+
+        writeLog('yt-dlp 업데이트 (' + code + ') ' + out.trim().replace(/\s+/g, ' ').slice(0, 300));
+
+        if (code === 0) {
+
+            saveSettings({ ytdlpChecked: Date.now() });
+
+        }
+
+        if (manual && win) {
+
+            const text = /up to date/i.test(out) ? 'yt-dlp 는 이미 최신입니다.'
+                : (/Updated yt-dlp|Updating to/i.test(out) ? 'yt-dlp 를 새 버전으로 바꿨습니다.' : 'yt-dlp 업데이트를 끝냈습니다.');
+
+            dialog.showMessageBox(win, { type: code === 0 ? 'info' : 'warning', title: 'yt-dlp 업데이트', message: code === 0 ? text : 'yt-dlp 업데이트에 실패했습니다.', detail: out.trim().slice(-400) });
+
+        }
+
+    });
+
+}
+
+
+// ---------------------------------------------------------------
+
+// 버튼을 누르기 전에도 소리가 나도록 (자동 재생 허용)
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+
+app.whenReady().then(() => {
+
+    settings = loadSettings();
+
+    // 소리 장치 이름(헤드폰 · 스피커)을 화면에서 읽을 수 있게 허용
+    session.defaultSession.setPermissionCheckHandler(() => true);
+    session.defaultSession.setPermissionRequestHandler((wc, perm, done) => done(true));
+
+    registerYtProtocol();
+    setupIpc();
+    createWindow();
+
+    // 켠 뒤 조금 있다가 새 버전 확인 (화면이 먼저 뜨도록)
+    setTimeout(() => {
+
+        checkUpdate(false);
+        updateYtdlp(false);
+
+    }, 8000);
+
+});
+
+
+app.on('window-all-closed', () => {
+
+    app.quit();
+
+});
+
+
+// 끝낼 때 임시로 받아 둔 유튜브 소리 파일 지우기
+app.on('will-quit', () => {
+
+    try {
+
+        fs.rmSync(path.join(os.tmpdir(), 'coconut-mp3-cache'), { recursive: true, force: true });
+
+    } catch (e) {
+
+        // 지울 수 없으면 그냥 둔다
+
+    }
+
+});

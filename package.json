@@ -1,0 +1,52 @@
+{
+    "name": "clad-boombox-player",
+    "productName": "CLAD & CO Boombox Player",
+    "version": "0.3.4",
+    "description": "레트로 붐박스 스킨 MP3 · 라디오 · 유튜브 플레이어",
+    "main": "main.js",
+    "author": "CLAD & CO",
+    "license": "UNLICENSED",
+    "scripts": {
+        "start": "electron .",
+        "dist": "electron-builder --win portable",
+        "dist:setup": "electron-builder --win nsis",
+        "dist:32": "electron-builder --win portable --ia32 -c.portable.artifactName=BoomboxPlayer-${version}-portable-32bit.exe"
+    },
+    "devDependencies": {
+        "electron": "^39.8.10",
+        "electron-builder": "^25.1.8",
+        "pe-library": "^1.0.1",
+        "resedit": "^2.0.3"
+    },
+    "build": {
+        "appId": "com.cladco.boombox",
+        "productName": "CLAD & CO Boombox Player",
+        "files": [
+            "main.js",
+            "preload.js",
+            "renderer/**/*"
+        ],
+        "extraResources": [
+            {
+                "from": "bin",
+                "to": "bin",
+                "filter": [
+                    "*.exe"
+                ]
+            }
+        ],
+        "win": {
+            "target": [
+                "portable"
+            ],
+            "icon": "build/icon.ico"
+        },
+        "portable": {
+            "artifactName": "BoomboxPlayer-${version}-portable.exe"
+        },
+        "directories": {
+            "buildResources": "build"
+        },
+        "afterPack": "build/afterPack.js"
+    }
+}

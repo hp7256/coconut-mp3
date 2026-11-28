@@ -1,0 +1,162 @@
+// 스킨 좌표표: 스킨 이미지(원본 픽셀) 기준 위치
+// [x, y, 너비, 높이]
+
+window.SKINS = {
+
+    skin1: {
+        name: '스킨 1 · 라디오 붐박스',
+        width: 1618,
+        height: 972,
+        fill: [6, 0, 1603, 961],          // 최대화 때 화면에 꽉 채울 몸체 영역
+        dir: 'skins/skin1/',
+        badge: { x: 1400, y: 63, w: 147, h: 42 },
+        version: { x: 1392, y: 164, w: 151, size: 12, right: true },     // DOUBLE DECK · MP3 아랫줄 버전 표시
+        jack: { x: 811, y: 842, r: 15, icon: [798, 785, 28, 26] },     // 헤드폰 단자 (구멍 중심, 반지름)     // cocoNut MP3 아래 버전 표시
+        cones: [
+            { img: 'coneL.png', x: 103, y: 532, s: 224 },
+            { img: 'coneR.png', x: 1288, y: 532, s: 224 }
+        ],
+        keys: {
+            rec: [78, 122, 142, 44],
+            play: [230, 122, 142, 44],
+            prev: [382, 122, 141, 44],                  // 이전 곡
+            rew: [533, 122, 142, 44],
+            ff: [685, 122, 142, 44],
+            next: [837, 122, 141, 44],                  // 다음 곡
+            stop: [988, 122, 142, 44],
+            pause: [1140, 122, 142, 44]
+        },
+        // 왼쪽 버튼 칸 (한 칸으로 합침): 전원 · MP3 · YouTube 는 크게, 라디오 옆에 FM / AM 작게
+        modePanel: [28, 192, 216, 240],
+        powerButton: [39, 202, 194, 37],
+        powerLed: [57, 215],
+        modes: [
+            // 두 스킨 같은 순서: MP3 → YouTube → 라디오(+FM/AM) → 스킨 변경
+            { id: 'mp3', label: 'MP3', icon: 'note', box: [39, 248, 194, 37], left: true },
+            { id: 'yt', label: 'YouTube', icon: 'yt', box: [39, 294, 194, 37], left: true },
+            { id: 'radio', label: '라디오', icon: 'radio', box: [39, 340, 92, 37], left: true },
+            { id: 'skin', label: '스킨 변경', box: [39, 386, 194, 37] }
+        ],
+        bands: {
+            FM: [136, 340, 46, 37],
+            AM: [187, 340, 46, 37]
+        },
+        dial: { box: [333, 208, 901, 132], fm0: 462.84, fmStep: 34.367, ox: 310, k: 0.9044 },
+        tuningKnob: { img: 'knob.png', x: 1418, y: 225, s: 100, mark: true },
+        volumeKnob: { img: 'knob.png', x: 1278, y: 225, s: 100, mark: true },   // 튜닝 노브와 같은 크기
+        volumeLabel: { x: 1278, y: 349, w: 100 },
+        tuningLabel: { x: 1418, y: 349, w: 100 },
+        winButtons: { min: [1288, 70, 28, 28], max: [1322, 70, 28, 28], close: [1356, 70, 28, 28] },
+        tuneUp: [1546, 236, 50, 36],      // 튜닝 노브 옆 ▲
+        tuneDown: [1546, 278, 50, 36],    // 튜닝 노브 옆 ▼
+        yt: {
+            input: [470, 383, 477, 28],
+            clear: [950, 382, 28, 30],
+            play: [1003, 379, 109, 36],
+            extract: [1129, 379, 155, 36],
+            settings: [1306, 380, 34, 34],
+            placeholder: 'YouTube · 사운드클라우드 등 링크를 붙여 넣으세요. (예: https://www.youtube.com/watch?v=...)'
+        },
+        lcd: {
+            box: [406, 442, 808, 72],
+            title: { x: 594, y: 447, w: 300, h: 38, size: 21, note: true },
+            time: { x: 905, y: 454, size: 20 },
+            progress: { x: 448, y: 493, w: 726 },
+            repeat: [1066, 450, 40, 34],
+            shuffle: [1114, 450, 40, 34],
+            list: [1162, 450, 40, 34]
+        },
+        spectrum: { box: [447, 452, 110, 30], bars: 9, barW: 10, gap: 2, small: true },
+        reels: [
+            { img: 'reel.png', x: 524, y: 617, s: 44 },
+            { img: 'reel.png', x: 663, y: 617, s: 44 }
+        ],
+        playlist: {
+            box: [825, 573, 328, 118], row: 30, font: 15, dim: [820, 566, 362, 130],
+            // 그림에 그려진 스크롤바 (▲, 막대 길, ▼)
+            scroll: { up: [1160, 572, 18, 17], track: [1161, 590, 16, 82], down: [1160, 671, 18, 14] }
+        },
+        plButtons: { x: 1060, y: 533, w: 28, h: 26, step: 32 },
+        vu: [
+            { box: [460, 738, 296, 120], pivot: [150, 120], len: 108, min: -48, max: 56, hub: { img: 'hubL.png', x: 122, y: 104, w: 58, h: 20 } },
+            { box: [860, 738, 296, 120], pivot: [150, 120], len: 108, min: -48, max: 56, hub: { img: 'hubR.png', x: 122, y: 104, w: 58, h: 20 } }
+        ],
+        panel: [420, 528, 780, 340]
+    },
+
+    skin2: {
+        name: '스킨 2 · MP3 & YouTube',
+        width: 1562,
+        height: 1007,
+        version: { x: 288, y: 862, w: 90, size: 13, left: true },
+        jack: { x: 1463, y: 852, r: 16 },                                     // 헤드폰 단자   // cocoNut MP3 오른쪽 버전 표시
+        fill: [27, 22, 1508, 918],        // 최대화 때 화면에 꽉 채울 몸체 영역
+        dir: 'skins/skin2/',
+        cones: [
+            { img: 'coneL.png', x: 140, y: 492, s: 240 },
+            { img: 'coneR.png', x: 1220, y: 490, s: 240 }
+        ],
+        keys: {
+            rec: [244, 34, 97, 62],
+            play: [347, 34, 97, 62],
+            pause: [450, 34, 97, 62],
+            stop: [553, 34, 97, 62],
+            prev: [656, 34, 98, 62],                    // 이전 곡
+            rew: [760, 34, 97, 62],
+            ff: [863, 34, 97, 62],
+            next: [966, 34, 97, 62],                    // 다음 곡
+            eject: [1069, 34, 97, 62]
+        },
+        power: [82, 47, 130, 43],
+        powerLedOff: [91, 58, 18],
+        modes: [
+            // 두 스킨 같은 순서: MP3 → YouTube → 라디오 → FM/AM → 스킨 변경
+            // (폴더 가져오기 · 재생목록은 재생목록 칸 위 버튼으로)
+            { id: 'mp3', label: 'MP3', icon: 'note', box: [67, 156, 189, 38], left: true },
+            { id: 'yt', label: 'YouTube', icon: 'yt', box: [67, 206, 189, 38], left: true },
+            { id: 'radio', label: '라디오', icon: 'radio', box: [67, 256, 189, 38], left: true },
+            { id: 'skin', label: '스킨 변경', box: [67, 356, 189, 38] }
+        ],
+        art: [411, 448, 259, 252],          // 앨범 사진 칸 (클릭해서 사진 바꾸기)
+        bands: {
+            FM: [67, 306, 88, 38],
+            AM: [168, 306, 88, 38]
+        },
+        volumeKnob: { img: 'knob.png', x: 1345, y: 161, s: 148 },
+        winButtons: { min: [1185, 33, 20, 20], max: [1185, 56, 20, 20], close: [1185, 79, 20, 20] },
+        yt: {
+            input: [488, 381, 425, 28],
+            clear: [916, 380, 30, 30],
+            play: [962, 375, 142, 40],
+            extract: [1120, 375, 195, 40],
+            settings: [1331, 375, 50, 40],
+            placeholder: 'https://www.youtube.com/watch?v='
+        },
+        lcd: {
+            box: [292, 140, 980, 210],
+            big: true,
+            bigTime: { x: 768, y: 172, size: 54 },
+            title: { x: 769, y: 228, w: 380, h: 30, size: 24 },
+            artist: { x: 771, y: 263 },
+            album: { x: 771, y: 287 },
+            elapsed: { x: 478, y: 320 },
+            total: { x: 1000, y: 320 },
+            progress: { x: 544, y: 328, w: 438, glow: true },
+            shuffle: [1077, 310, 51, 36],
+            repeat: [1140, 310, 50, 36],
+            list: [1202, 310, 52, 36]
+        },
+        spectrum: { box: [312, 182, 426, 130], bars: 24, barW: 14, gap: 4 },
+        playlist: {
+            box: [702, 492, 442, 200], row: 37, font: 17, dim: [696, 446, 466, 254], count: [802, 455],
+            scroll: { track: [1146, 498, 9, 188] }       // 그림에 그려진 가는 스크롤바
+        },
+        plButtons: { boxes: [[969, 452, 35, 33], [1015, 452, 37, 33], [1065, 452, 37, 33], [1112, 452, 38, 33]] },
+        vu: [
+            { box: [420, 742, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubL.png', x: 128, y: 110, w: 88, h: 32 } },
+            { box: [806, 742, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubR.png', x: 128, y: 110, w: 88, h: 32 } }
+        ],
+        panel: [410, 444, 754, 448]
+    }
+
+};
