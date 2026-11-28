@@ -1,0 +1,85 @@
+# 새 버전 자동 빌드 · 릴리스
+# package.json 버전을 올리고 v0.3.6 같은 태그를 올리면
+# 32비트 exe 를 빌드하고 yt-dlp · ffmpeg 와 함께 zip 으로 묶어 릴리스에 올린다.
+
+name: release
+
+on:
+    push:
+        tags:
+            - 'v*'
+
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+
+            - name: 버전 확인 (태그와 package.json 이 같아야 함)
+              id: ver
+              run: |
+                  VER=$(node -p "require('./package.json').version")
+                  echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+                  if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then
+
+                      echo "태그 $GITHUB_REF_NAME 과 package.json 버전 $VER 이 다릅니다"
+                      exit 1
+
+                  fi
+
+            - name: 패키지 설치
+              run: npm ci
+
+            - name: 32비트 exe 빌드
+              run: npx electron-builder --win portable --ia32 -c.win.signAndEditExecutable=false -c.portable.artifactName='cocoNut-MP3-${version}-portable-32bit.exe' --publish never
+
+            - name: yt-dlp · ffmpeg (32비트) 받기
+              run: |
+                  mkdir -p pkg/cocoNut-MP3/bin
+                  curl -fsSL -o pkg/cocoNut-MP3/bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_x86.exe
+                  curl -fsSL -o ff.zip https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win32-gpl.zip
+                  unzip -j -o ff.zip '*/bin/ffmpeg.exe' -d pkg/cocoNut-MP3/bin
+
+            - name: zip 묶기
+              run: |
+                  VER=${{ steps.ver.outputs.ver }}
+                  cp "dist/cocoNut-MP3-$VER-portable-32bit.exe" pkg/cocoNut-MP3/
+                  cp README.md pkg/cocoNut-MP3/사용설명서.md
+                  cd pkg
+                  zip -qr "../cocoNut-MP3-$VER-win32.zip" cocoNut-MP3
+                  ls -la ..
+
+            - name: 릴리스 올리기
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  VER=${{ steps.ver.outputs.ver }}
+                  NOTES=release-notes.md
+
+                  if [ ! -f "$NOTES" ]; then
+
+                      echo "cocoNut MP3 $VER" > "$NOTES"
+
+                  fi
+
+                  if gh release view "v$VER" > /dev/null 2>&1; then
+
+                      gh release upload "v$VER" "cocoNut-MP3-$VER-win32.zip" --clobber
+
+                  else
+
+                      gh release create "v$VER" "cocoNut-MP3-$VER-win32.zip" --title "cocoNut MP3 $VER" --notes-file "$NOTES"
+
+                  fi
