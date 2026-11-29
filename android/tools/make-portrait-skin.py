@@ -68,6 +68,7 @@ can.paste(le.resize((E, H - 100 - 95)), (0, 100))
 can.paste(re.resize((E, H - 100 - 95)), (W - E, 100))
 
 # 3. 아래 테두리 (모서리 + 가운데 늘림)
+can.paste((0, 0, 0, 0), (0, H - 70, W, H))           # 판이 테두리 밑으로 비어져 나오지 않게
 rim = crop(0, 905, 1562, 1007)
 rim = hstretch(rim, 300, 1260, W)
 can.alpha_composite(rim, (0, H - rim.size[1]))
@@ -151,25 +152,16 @@ P['vu'] = (vux - 396, vuy - 720)
 # 9. 큰 재생목록 (원래 칸을 9조각으로 늘림)
 pl = crop(688, 438, 1168, 712)
 pw = W - 2 * E - 30
-plh = 790
+plh = 700
 pl = hstretch(pl, 120, 270, pw)
 pl = vstretch(pl, 70, 240, plh)
 px, py = E + 15, 1310
 can.alpha_composite(feather(pl, 5), (px, py))
 P['pl'] = (px, py, pw, plh)
 
-# 10. 스피커 두 개 + 배지 + 헤드폰 단자
-spL = circle(crop(30, 430, 405, 805), 187, 187, 184)
-spR = circle(crop(1150, 425, 1525, 800), 189, 189, 184)
-sy = py + plh + 25
-gap = (W - 2 * 375) // 3
-can.alpha_composite(spL, (gap, sy))
-can.alpha_composite(spR, (2 * gap + 375, sy))
-P['spL'] = (gap - 30, sy - 430)
-P['spR'] = (2 * gap + 375 - 1150, sy - 425)
-
+# 10. 배지 · 헤드폰 단자 (재생목록 바로 아래 양 끝) + 맨 아래 스피커 두 개
 badge = feather(crop(52, 832, 292, 912), 6)
-by = sy + 375 + 10
+by = py + plh + 15
 can.alpha_composite(badge, (E + 20, by))
 P['badge'] = (E + 20 - 52, by - 832)
 
@@ -177,8 +169,17 @@ jack = feather(crop(1352, 820, 1500, 892), 6)
 can.alpha_composite(jack, (W - E - 20 - jack.size[0], by + 4))
 P['jack'] = (W - E - 20 - jack.size[0] - 1352, by + 4 - 820)
 
+spL = circle(crop(30, 430, 405, 805), 187, 187, 184)
+spR = circle(crop(1150, 425, 1525, 800), 189, 189, 184)
+sy = by + badge.size[1] + 15
+gap = (W - 2 * 375) // 3
+can.alpha_composite(spL, (gap, sy))
+can.alpha_composite(spR, (2 * gap + 375, sy))
+P['spL'] = (gap - 30, sy - 430)
+P['spR'] = (2 * gap + 375 - 1150, sy - 425)
+
 import json
-json.dump(P, open('offsets.json','w'))
-print('H used', by + badge.size[1], 'of', H)
+json.dump(P, open('offsets.json', 'w'))
+print('H used', sy + 375, 'of', H)
 print(P)
 can.save(OUT)

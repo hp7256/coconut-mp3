@@ -9,11 +9,11 @@ window.SKINS.skin2p = {
     height: 2600,
     fill: [0, 0, 1237, 2600],
     dir: 'skins/skin2p/',
-    version: { x: 298, y: 2540, w: 120, size: 20, left: true },
-    jack: { x: 1138, y: 2546, r: 16 },
+    version: { x: 298, y: 2055, w: 120, size: 20, left: true },
+    jack: { x: 1138, y: 2061, r: 16 },
     cones: [
-        { img: 'coneL.png', x: 272, y: 2187, s: 240 },
-        { img: 'coneR.png', x: 769, y: 2190, s: 240 }
+        { img: 'coneL.png', x: 272, y: 2182, s: 240 },
+        { img: 'coneR.png', x: 769, y: 2185, s: 240 }
     ],
     // 재생 버튼줄: 유튜브 줄 아래 (1.2배)
     keys: {
@@ -67,13 +67,13 @@ window.SKINS.skin2p = {
     },
     spectrum: { box: [150, 182, 426, 130], bars: 24, barW: 14, gap: 4 },
     playlist: {
-        box: [71, 1364, 1085, 716], row: 62, font: 30, dim: [65, 1318, 1109, 770], count: [171, 1327],
-        scroll: { track: [1158, 1370, 9, 712] }
+        box: [71, 1364, 1085, 626], row: 62, font: 30, dim: [65, 1318, 1109, 680], count: [171, 1327],
+        scroll: { track: [1158, 1370, 9, 622] }
     },
     plButtons: { boxes: [[981, 1324, 35, 33], [1027, 1324, 37, 33], [1077, 1324, 37, 33], [1124, 1324, 38, 33]] },
     vu: [
         { box: [399, 1083, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubL.png', x: 128, y: 110, w: 88, h: 32 } },
         { box: [785, 1083, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubR.png', x: 128, y: 110, w: 88, h: 32 } }
     ],
-    panel: [65, 1318, 1109, 770]
+    panel: [65, 1318, 1109, 680]
 };
