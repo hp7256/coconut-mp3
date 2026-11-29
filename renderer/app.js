@@ -968,7 +968,10 @@
             engine.setNoise(0.12);
             state.msg = '';
 
-            engine.play('proxy://radio/?id=' + encodeURIComponent(st.src) + '&t=' + Date.now()).then((ok) => {
+            // 안드로이드는 앱 안에서 방송 소리를 이어 붙여 준다 (api.radioUrl)
+            const url = api.radioUrl ? api.radioUrl(st.src) : 'proxy://radio/?id=' + encodeURIComponent(st.src) + '&t=' + Date.now();
+
+            engine.play(url).then((ok) => {
 
                 if (radioSrc !== st.src) {
 
@@ -2145,6 +2148,113 @@
         }
 
         save();
+
+    }
+
+
+    // 알림창 · 잠금화면에 지금 나오는 곡을 알린다 (안드로이드). 바뀌었을 때만 보낸다
+    function syncNowPlaying(on, radio, t) {
+
+        if (!api.nowPlaying) {
+
+            return;
+
+        }
+
+        const playing = on && !engine.el.paused;
+        let name = '';
+        let sub = '';
+
+        if (radio) {
+
+            const st = currentStation();
+
+            name = st ? st.name : '라디오';
+            sub = state.band + ' ' + (state.band === 'FM' ? state.fm.toFixed(1) + ' MHz' : state.am + ' kHz');
+
+        } else if (t) {
+
+            name = t.name;
+            sub = t.type === 'YT' ? 'YouTube' : '내 음악';
+
+        }
+
+        const active = on && (playing || (radio ? radioSrc !== '' : state.deck === 'pause'));
+        const key = name + '|' + sub + '|' + playing + '|' + active;
+
+        if (ui.npKey === key) {
+
+            return;
+
+        }
+
+        ui.npKey = key;
+        api.nowPlaying(name || 'cocoNut MP3', sub, playing, active);
+
+    }
+
+
+    // 소리가 저절로 멈추거나(전화 등) 다시 나올 때도 알림창을 맞춘다
+    engine.el.addEventListener('playing', () => update());
+    engine.el.addEventListener('pause', () => update());
+
+
+    // 알림창 · 잠금화면 · 이어폰 버튼 = 붐박스 버튼
+    if (api.onMediaKey) {
+
+        api.onMediaKey((k) => {
+
+            if (!state.power) {
+
+                return;
+
+            }
+
+            const radio = state.mode === 'radio';
+
+            if (k === 'toggle') {
+
+                k = engine.el.paused ? 'play' : 'pause';
+
+            }
+
+            if (k === 'pause') {
+
+                if (radio) {
+
+                    stopRadio();
+                    update();
+
+                } else if (state.deck === 'play') {
+
+                    press('pause');
+
+                }
+
+            } else if (k === 'play') {
+
+                if (radio) {
+
+                    tuneRadio();
+                    update();
+
+                } else if (state.deck === 'pause') {
+
+                    press('pause');
+
+                } else {
+
+                    press('play');
+
+                }
+
+            } else if (k === 'next' || k === 'prev' || k === 'stop') {
+
+                press(k);
+
+            }
+
+        });
 
     }
 
@@ -3936,6 +4046,7 @@
         }
 
         setScroll(ui.title, title, on && !engine.el.paused);
+        syncNowPlaying(on, radio, t);
 
         if (ui.artist) {
 

@@ -3,6 +3,7 @@ package com.cladco.coconut
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,14 @@ import androidx.webkit.WebViewAssetLoader
 
 class MainActivity : Activity() {
 
+    companion object {
+
+        // 재생 서비스(알림창 버튼)가 화면에 알릴 때 쓴다
+        var current: MainActivity? = null
+
+    }
+
+
     lateinit var web: WebView
     lateinit var bridge: Bridge
     private lateinit var assets: WebViewAssetLoader
@@ -33,6 +42,14 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
 
         super.onCreate(savedInstanceState)
+        current = this
+
+        // 안드로이드 13 부터는 알림(재생 버튼)을 보이려면 허락을 받아야 한다
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+
+            requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 900)
+
+        }
 
         window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
 
@@ -81,6 +98,12 @@ class MainActivity : Activity() {
                 if (url.path == "/media") {
 
                     return LocalMedia.serve(this@MainActivity, url.getQueryParameter("u"), req.requestHeaders)
+
+                }
+
+                if (url.path == "/radio") {
+
+                    return RadioStream.serve(url.getQueryParameter("id"))
 
                 }
 
@@ -199,6 +222,15 @@ class MainActivity : Activity() {
 
 
     override fun onDestroy() {
+
+        PlayService.stopNow()
+        RadioStream.stop()
+
+        if (current === this) {
+
+            current = null
+
+        }
 
         web.destroy()
         super.onDestroy()

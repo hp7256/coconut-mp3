@@ -217,7 +217,29 @@ class Bridge(private val act: MainActivity) {
 
             "ytCacheGet" -> reply(id, null)
 
-            "radioCheck" -> reply(id, JSONObject().put("ok", false))
+            "radioCheck" -> {
+
+                // 인터넷 확인은 화면을 멈추지 않게 따로
+                val src = args.optString(0)
+
+                Thread { reply(id, JSONObject().put("ok", RadioStream.check(src))) }.start()
+
+            }
+
+            "radioStop" -> {
+
+                RadioStream.stop()
+                reply(id, null)
+
+            }
+
+            // 재생 상태 → 알림창 · 잠금화면 (곡 이름, 재생/일시정지)
+            "nowPlaying" -> {
+
+                PlayService.sync(act, args.optString(0), args.optString(1), args.optBoolean(2), args.optBoolean(3))
+                reply(id, null)
+
+            }
 
             "ytInfo", "ytList", "ytExtract" -> reply(id, notYet("유튜브는 다음 업데이트에서 됩니다"))
 
@@ -247,6 +269,7 @@ class Bridge(private val act: MainActivity) {
             "close" -> {
 
                 reply(id, null)
+                PlayService.stopNow()
                 act.finishAndRemoveTask()
 
             }
