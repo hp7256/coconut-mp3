@@ -30,23 +30,24 @@ window.SKINS.skin2p = {
     powerLedOff: [91, 58, 18],
     // 모드 버튼: 볼륨 노브 왼쪽에 두 줄
     modes: [
+        // 1줄: MP3 · YouTube · 스킨 변경 / 2줄: 라디오 · FM · AM (라디오와 FM/AM 을 붙여서)
         { id: 'mp3', label: 'MP3', icon: 'note', box: [62, 405, 270, 56], left: true },
         { id: 'yt', label: 'YouTube', icon: 'yt', box: [344, 405, 270, 56], left: true },
-        { id: 'radio', label: '라디오', icon: 'radio', box: [626, 405, 270, 56], left: true },
-        { id: 'skin', label: '스킨 변경', box: [626, 475, 270, 56] }
+        { id: 'radio', label: '라디오', icon: 'radio', box: [62, 475, 270, 56], left: true },
+        { id: 'skin', label: '스킨 변경', box: [626, 405, 270, 56] }
     ],
     bands: {
         FM: [344, 475, 130, 56],
         AM: [484, 475, 130, 56]
     },
-    art: [79, 812, 259, 252],
+    art: [79, 902, 259, 252],
     volumeKnob: { img: 'knob.png', x: 1000, y: 421, s: 148 },
     yt: {
-        input: [288, 661, 840, 28],
-        clear: [1130, 660, 30, 30],
-        play: [415, 729, 142, 40],
-        extract: [573, 729, 195, 40],
-        settings: [784, 729, 50, 40],
+        input: [82, 664, 1003, 72],         // 넓고 높은 링크 칸 (손가락으로 누르기 쉽게)
+        clear: [1099, 664, 60, 72],
+        play: [451, 792, 213, 60],          // 아래 줄 버튼은 1.5배
+        extract: [688, 792, 292, 60],
+        settings: [1005, 792, 75, 60],
         placeholder: 'https://www.youtube.com/watch?v='
     },
     lcd: {
@@ -65,13 +66,13 @@ window.SKINS.skin2p = {
     },
     spectrum: { box: [150, 182, 426, 130], bars: 24, barW: 14, gap: 4 },
     playlist: {
-        box: [71, 1154, 1085, 926], row: 62, font: 30, dim: [65, 1108, 1109, 980], count: [171, 1117],
-        scroll: { track: [1158, 1160, 9, 914] }
+        box: [71, 1244, 1085, 836], row: 62, font: 30, dim: [65, 1198, 1109, 890], count: [171, 1207],
+        scroll: { track: [1158, 1250, 9, 832] }
     },
-    plButtons: { boxes: [[981, 1114, 35, 33], [1027, 1114, 37, 33], [1077, 1114, 37, 33], [1124, 1114, 38, 33]] },
+    plButtons: { boxes: [[981, 1204, 35, 33], [1027, 1204, 37, 33], [1077, 1204, 37, 33], [1124, 1204, 38, 33]] },
     vu: [
-        { box: [399, 873, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubL.png', x: 128, y: 110, w: 88, h: 32 } },
-        { box: [785, 873, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubR.png', x: 128, y: 110, w: 88, h: 32 } }
+        { box: [399, 963, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubL.png', x: 128, y: 110, w: 88, h: 32 } },
+        { box: [785, 963, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubR.png', x: 128, y: 110, w: 88, h: 32 } }
     ],
-    panel: [65, 1108, 1109, 980]
+    panel: [65, 1198, 1109, 890]
 };

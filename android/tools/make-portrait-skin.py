@@ -92,29 +92,46 @@ vx, vy = W - E - 10 - vol.size[0], 372
 can.alpha_composite(vol, (vx, vy))
 P['vol'] = (vx - 1278, vy - 112)
 
-# 7. 유튜브 막대 → 두 줄 (로고 + 링크 칸 / 버튼들)
+# 7. 유튜브 막대 → 두 줄로 크게 (손가락으로 누르기 쉽게)
+#    1줄: 넓고 높은 링크 칸 / 2줄: 유튜브 로고 + 링크 재생 · 음원 추출 · 설정 (1.5배)
 ybar = crop(262, 360, 1380, 424)
-row1 = Image.new('RGBA', (W - 2 * E - 20, ybar.size[1]))
-left = ybar.crop((0, 0, 695, ybar.size[1]))            # 로고 + 링크 칸 + x
-left = hstretch(left, 218, 598, row1.size[0] - 14)
-row1.paste(left, (0, 0))
-row1.paste(ybar.crop((0, 0, 14, ybar.size[1])).transpose(Image.FLIP_LEFT_RIGHT), (row1.size[0] - 14, 0))
+bh = ybar.size[1]
+rw = W - 2 * E - 20
+row1 = Image.new('RGBA', (rw, bh))
+row1.paste(ybar.crop((0, 0, 14, bh)), (0, 0))
+row1.paste(ybar.crop((680, 0, 690, bh)).resize((rw - 28, bh)), (14, 0))
+row1.paste(ybar.crop((0, 0, 14, bh)).transpose(Image.FLIP_LEFT_RIGHT), (rw - 14, 0))
+row1 = vstretch(row1, 20, 44, 120)
+
+field = ybar.crop((190, 14, 676, 50))
+field = Image.new('RGBA', field.size)
+field.paste(ybar.crop((190, 14, 200, 50)), (0, 0))
+field.paste(ybar.crop((600, 14, 610, 50)).resize((field.size[0] - 18, 36)), (10, 0))
+field.paste(ybar.crop((190, 14, 198, 50)).transpose(Image.FLIP_LEFT_RIGHT), (field.size[0] - 8, 0))
+field = hstretch(field, 12, field.size[0] - 10, rw - 32)
+field = vstretch(field, 10, 26, 84)
+row1.alpha_composite(field, (16, 18))
+
+xbtn = ybar.crop((641, 19, 669, 45)).resize((56, 52), Image.LANCZOS)
+row1.alpha_composite(xbtn, (rw - 16 - 70, 34))
+
 y1 = 640
 can.alpha_composite(feather(row1, 4), (E + 10, y1))
-P['ytRow1'] = (E + 10, y1, row1.size[0])
+P['ytInput'] = (E + 10 + 16 + 14, y1 + 24, rw - 32 - 14 - 84, 72)
+P['ytClear'] = (E + 10 + rw - 16 - 70, y1 + 24, 60, 72)
 
-row2src = ybar.crop((950 - 262, 0, ybar.size[0], ybar.size[1]))   # 링크 재생 · 음원 추출 · 설정
-r2 = Image.new('RGBA', (row2src.size[0] + 28, row2src.size[1]))
-r2.paste(ybar.crop((0, 0, 14, ybar.size[1])), (0, 0))
-r2.paste(row2src, (14, 0))
+r2 = Image.new('RGBA', (185 + 428, bh))
+r2.paste(ybar.crop((0, 0, 185, bh)), (0, 0))
+r2.paste(ybar.crop((690, 0, 1118, bh)), (185, 0))
+r2 = r2.resize((int(r2.size[0] * 1.5), int(bh * 1.5)), Image.LANCZOS)
 x2 = (W - r2.size[0]) // 2
-y2 = 714
+y2 = 770
 can.alpha_composite(feather(r2, 4), (x2, y2))
-P['ytRow2'] = (x2 + 14 - 950, y2 - 360)
+P['ytRow2'] = (x2, y2)
 
 # 8. 앨범 사진 + VU 두 개
 art = feather(crop(392, 436, 664, 716), 8)
-ax, ay = E + 18, 800
+ax, ay = E + 18, 890
 can.alpha_composite(art, (ax, ay))
 P['art'] = (ax - 392, ay - 436)
 
@@ -127,10 +144,10 @@ P['vu'] = (vux - 396, vuy - 720)
 # 9. 큰 재생목록 (원래 칸을 9조각으로 늘림)
 pl = crop(688, 438, 1168, 712)
 pw = W - 2 * E - 30
-plh = 1000
+plh = 910
 pl = hstretch(pl, 120, 270, pw)
 pl = vstretch(pl, 70, 240, plh)
-px, py = E + 15, 1100
+px, py = E + 15, 1190
 can.alpha_composite(feather(pl, 5), (px, py))
 P['pl'] = (px, py, pw, plh)
 

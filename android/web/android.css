@@ -17,4 +17,4 @@ body.android .winbtn[aria-label="최대화"]{display:none !important}
 /* 세로 스킨: 그림이 작게 보이므로 글자를 키운다 */
 body.portrait .mb{font-size:28px;gap:12px}
 body.portrait .mb.band{font-size:30px}
-body.portrait .yt-input,body.portrait input{font-size:20px}
+body.portrait input.yt{font-size:38px;padding-left:12px}
