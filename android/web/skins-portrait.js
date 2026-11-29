@@ -150,14 +150,20 @@ window.SKINS.p2 = {
         { img: 'reelL.png', x: 174, y: 719, s: 86 },
         { img: 'reelR.png', x: 375, y: 719, s: 86 }
     ],
-    screen: { box: [26, 592, 574, 356], modes: ['yt', 'radio'], radioUp: 108 },
+    // 라디오: 카세트 자리에 방송 목록. 유튜브: 카세트는 보이고 위 글자 줄 · 아래 버튼 줄에 링크 칸 · 버튼
+    screen: {
+        box: [26, 592, 574, 356], modes: ['radio'], radioUp: 108,
+        ytBg: [[36, 598, 556, 52], [66, 886, 524, 56]]
+    },
     yt: {
-        input: [44, 606, 488, 46],
-        clear: [536, 606, 46, 46],
-        play: [44, 660, 200, 46],
-        extract: [252, 660, 330, 46],
+        input: [42, 602, 376, 44],
+        clear: [422, 602, 44, 44],
+        paste: [470, 602, 116, 44],
+        play: [72, 890, 200, 48],
+        extract: [278, 890, 308, 48],
         drawn: true,
-        placeholder: 'YouTube · 사운드클라우드 링크'
+        ytOnly: true,
+        placeholder: 'YouTube 링크'
     },
     lcd: {
         box: [25, 342, 895, 224],

@@ -3021,8 +3021,17 @@
 
             ui.screen = mk('div', 'layer hidden', [0, 0, skin.width, skin.height]);
             mk('div', 'screenbg', skin.screen.box, ui.screen);
-            ui.screenYt = mk('div', 'layer', [0, 0, skin.width, skin.height], ui.screen);
             ui.screenList = mk('div', 'layer', [0, 0, skin.width, skin.height], ui.screen);
+
+            // 유튜브 링크 칸 · 버튼은 따로 (카세트가 보이게 작은 판 위에)
+            ui.screenYt = mk('div', 'layer hidden', [0, 0, skin.width, skin.height]);
+
+            for (const b of skin.screen.ytBg || []) {
+
+                mk('div', 'screenbg', b, ui.screenYt);
+
+            }
+
             layer = ui.screenYt;
 
         }
@@ -3281,6 +3290,7 @@
         if (ui.screen) {
 
             stage.appendChild(ui.screen);
+            stage.appendChild(ui.screenYt);
 
         }
 
@@ -3843,14 +3853,14 @@
 
         }
 
-        // 겹쳐 보이는 화면: 유튜브 · 라디오일 때만. 라디오는 링크 칸 없이 목록을 위로 올려 넓게
+        // 겹쳐 보이는 화면: 목록은 S.modes(라디오) 때, 유튜브 링크 칸은 유튜브 때. 라디오는 목록을 위로 올려 넓게
         if (ui.screen) {
 
             const S = skin.screen;
             const show = S.modes.indexOf(state.mode) >= 0;
 
             ui.screen.classList.toggle('hidden', !show);
-            ui.screenYt.classList.toggle('hidden', radio);
+            ui.screenYt.classList.toggle('hidden', state.mode !== 'yt');
             ui.screenList.style.transform = radio ? 'translateY(' + (-S.radioUp) + 'px)' : '';
             ui.list.style.height = (skin.playlist.box[3] + (radio ? S.radioUp : 0)) + 'px';
 
