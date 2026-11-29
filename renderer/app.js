@@ -3561,7 +3561,7 @@
                 b.style.height = rowPx + 'px';
                 b.style.fontSize = font + 'px';
                 b.innerHTML = '<span style="width:22px;display:flex;justify-content:center">' + (on ? icon('play') : icon('radio').replace(/currentColor/g, '#e6e6e6')) + '</span>'
-                    + '<span class="mono" style="width:78px">' + x.band + ' ' + (x.band === 'FM' ? x.freq.toFixed(1) : x.freq) + '</span>'
+                    + '<span class="mono" style="width:' + Math.round(font * 5) + 'px">' + x.band + ' ' + (x.band === 'FM' ? x.freq.toFixed(1) : x.freq) + '</span>'
                     + '<span style="flex-grow:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span>'
                     + '<span class="tag">' + x.band + '</span>';
                 b.children[2].textContent = x.name;
@@ -3597,7 +3597,7 @@
             }
 
             b.innerHTML = '<span style="width:22px;display:flex;justify-content:center">' + ico + '</span>'
-                + '<span class="mono" style="width:24px">' + ('0' + (i + 1)).slice(-2) + '</span>'
+                + '<span class="mono" style="width:' + Math.round(font * 1.5) + 'px">' + ('0' + (i + 1)).slice(-2) + '</span>'
                 + '<span style="flex-grow:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span>'
                 + '<span class="mono">' + (t.len ? fmt(t.len) : '--:--') + '</span>'
                 + '<span class="tag">' + (t.type === 'YT' ? linkTag(t.link) : 'MP3') + '</span>';
