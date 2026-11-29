@@ -68,7 +68,6 @@ jobs:
               run: |
                   cp dist/cocoNut-MP3.exe pkg/
                   cp dist/cocoNut-MP3.exe ./cocoNut-MP3.exe
-                  cp README.md pkg/사용설명서.md
                   cd pkg
                   zip -qr ../cocoNut-MP3.zip .
                   ls -la ..

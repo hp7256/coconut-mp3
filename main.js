@@ -1919,6 +1919,9 @@ function setupIpc() {
     // 유튜브: 재생용 오디오 주소와 제목 얻기
     ipcMain.handle('yt:info', (e, link) => runYtInfo(link));
 
+    // 유튜브 재생목록 · 믹스: 영상 목록만 빨리 받기
+    ipcMain.handle('yt:list', (e, link) => runYtList(link));
+
     // 이미 다 받아 둔 유튜브 소리가 있으면 그 파일 주소 (바로 틀고 옮겨 듣기 가능)
     ipcMain.handle('yt:cache-get', (e, link) => (ytCache[link] && fs.existsSync(ytCache[link]) ? localUrl(ytCache[link]) : null));
 
@@ -2027,6 +2030,65 @@ function ytError(err, fallback) {
     const line = err.split(/\r?\n/).filter((l) => l.indexOf('ERROR') >= 0).pop();
 
     return (line || fallback).replace(/^ERROR:\s*/, '').slice(0, 140);
+
+}
+
+
+// 유튜브 재생목록(믹스 포함)의 영상 번호 · 제목 · 길이만 빨리 받는다 (최대 100곡)
+function runYtList(link) {
+
+    return new Promise((resolve) => {
+
+        const t0 = Date.now();
+        const p = ytSpawn(['--flat-playlist', '-I', '1:100', '--print', '%(id)s\t%(title)s\t%(duration)s', link], false);
+        let out = '';
+        let err = '';
+
+        p.stdout.on('data', (d) => {
+
+            out += d;
+
+        });
+
+        p.stderr.on('data', (d) => {
+
+            err += d.toString();
+
+        });
+
+        p.on('error', () => resolve({ ok: false, error: 'yt-dlp 프로그램을 찾을 수 없습니다 (bin 폴더 확인)' }));
+
+        p.on('close', () => {
+
+            writeLog('유튜브 재생목록 ' + (Date.now() - t0) + 'ms : ' + link);
+
+            const entries = [];
+
+            for (const line of out.split(/\r?\n/)) {
+
+                const c = line.split('\t');
+
+                if (/^[\w-]{11}$/.test(c[0] || '')) {
+
+                    entries.push({ id: c[0], title: c[1] && c[1] !== 'NA' ? c[1] : c[0], duration: parseInt(c[2], 10) || 0 });
+
+                }
+
+            }
+
+            if (entries.length) {
+
+                resolve({ ok: true, entries: entries });
+
+            } else {
+
+                resolve({ ok: false, error: ytError(err, '재생목록을 가져오지 못했습니다') });
+
+            }
+
+        });
+
+    });
 
 }
 

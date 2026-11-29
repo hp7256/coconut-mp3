@@ -1947,12 +1947,20 @@
     }
 
 
+    // 영상 없이 재생목록만 가리키는 유튜브 주소 (youtube.com/playlist?list=... , 믹스 RD... 포함)
+    function isYtList(u) {
+
+        return /youtube\.com\/playlist\?(.*&)?list=[\w-]+/i.test(String(u || ''));
+
+    }
+
+
     // 링크로 재생 · 추출할 수 있는 사이트 (유튜브 + 공개 음원 · 영상 사이트)
     const LINK_SITES = /^https?:\/\/([\w-]+\.)*(soundcloud\.com|on\.soundcloud\.com|bandcamp\.com|vimeo\.com|tv\.naver\.com|naver\.me|tv\.kakao\.com|kakaotv\.daum\.net|play-tv\.kakao\.com|dailymotion\.com|mixcloud\.com)\//i;
 
     function isLink(u) {
 
-        return isYoutube(u) || LINK_SITES.test(String(u || '').trim());
+        return isYoutube(u) || isYtList(u) || LINK_SITES.test(String(u || '').trim());
 
     }
 
@@ -2241,6 +2249,14 @@
 
         }
 
+        if (isYtList(link)) {
+
+            playYtList(link);
+
+            return;
+
+        }
+
         // 이미 목록에 있는 영상이면 새로 넣지 않고 그 곡을 재생한다
         const id = videoId(link);
         const have = state.files.findIndex((f) => f.type === 'YT' && videoId(f.link) === id);
@@ -2282,6 +2298,72 @@
     }
 
 
+    // 유튜브 재생목록 · 믹스 링크: 곡들을 목록에 모두 넣고 첫 곡부터 재생
+    async function playYtList(link) {
+
+        toast('유튜브 재생목록 불러오는 중...', 60000);
+
+        const r = await api.ytList(link);
+
+        if (!r.ok) {
+
+            toast(r.error, 6000);
+
+            return;
+
+        }
+
+        if (state.mode === 'radio') {
+
+            stopRadio();
+
+        }
+
+        let first = -1;
+        let added = 0;
+
+        for (const en of r.entries) {
+
+            const have = state.files.findIndex((f) => f.type === 'YT' && videoId(f.link) === en.id);
+
+            if (have >= 0) {
+
+                if (first < 0) {
+
+                    first = have;
+
+                }
+
+                continue;
+
+            }
+
+            state.files.push({ name: en.title, type: 'YT', link: 'https://www.youtube.com/watch?v=' + en.id, url: '', len: en.duration });
+            added++;
+
+            if (first < 0) {
+
+                first = state.files.length - 1;
+
+            }
+
+        }
+
+        state.mode = 'yt';
+        engine.setNoise(0);
+        renderList();
+        save();
+        toast('재생목록에서 ' + added + '곡을 넣었습니다', 3000);
+
+        if (first >= 0) {
+
+            playIndex(first);
+
+        }
+
+    }
+
+
     async function extract() {
 
         const link = state.url.trim();
@@ -2295,6 +2377,14 @@
         }
 
         if (state.extracting >= 0) {
+
+            return;
+
+        }
+
+        if (isYtList(link)) {
+
+            toast('재생목록 링크는 추출할 수 없습니다. 영상 하나의 링크를 넣어 주세요', 5000);
 
             return;
 

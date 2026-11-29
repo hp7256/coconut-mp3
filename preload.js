@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('api', {
     openFolder: () => ipcRenderer.invoke('folder:open'),
     setSkin: (skin) => ipcRenderer.invoke('skin:set', skin),
     ytInfo: (link) => ipcRenderer.invoke('yt:info', link),
+    ytList: (link) => ipcRenderer.invoke('yt:list', link),
     ytCacheGet: (link) => ipcRenderer.invoke('yt:cache-get', link),
     onYtCached: (fn) => ipcRenderer.on('yt:cached', (e, link, url) => fn(link, url)),
     ytExtract: (link, title) => ipcRenderer.invoke('yt:extract', link, title),
