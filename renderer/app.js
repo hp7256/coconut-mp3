@@ -1180,7 +1180,16 @@
 
         if (t.type !== 'YT' && t.path) {
 
-            t.url = 'proxy://file/?p=' + encodeURIComponent(t.path);
+            // 안드로이드는 휴대폰 파일 주소 방식이 달라서 api.fileUrl 로 만든다
+            if (api.fileUrl) {
+
+                t.url = api.fileUrl(t.path);
+
+            } else {
+
+                t.url = 'proxy://file/?p=' + encodeURIComponent(t.path);
+
+            }
 
         }
 

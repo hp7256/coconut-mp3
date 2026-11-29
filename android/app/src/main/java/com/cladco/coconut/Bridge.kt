@@ -1,0 +1,808 @@
+package com.cladco.coconut
+
+import android.app.AlertDialog
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+// 화면(JS) ↔ 안드로이드 다리
+// PC 버전의 main.js 가 하던 일을 여기서 한다.
+// 화면 쪽 android-api.js 가 window.api 를 만들어 Android.call(번호, 이름, 인자) 로 부른다.
+// 결과는 window.__androidReply(번호, JSON 글자) 로, 알림은 window.__androidEvent(이름, JSON 글자) 로 돌려준다.
+
+class Bridge(private val act: MainActivity) {
+
+    private val settingsFile = File(act.filesDir, "settings.json")
+    private var settings = JSONObject()
+
+    // 고르기 창을 띄우고 결과를 기다리는 요청 (창 종류 → 요청 번호)
+    private val waiting = HashMap<Int, Int>()
+    private var plItems: JSONArray? = null
+
+    private val AUDIO = Regex("\\.(mp3|m4a|aac|ogg|opus|wav|flac)$", RegexOption.IGNORE_CASE)
+
+    companion object {
+
+        const val PICK_FILES = 11
+        const val PICK_FOLDER = 12
+        const val PICK_COVER = 13
+        const val PL_SAVE = 14
+        const val PL_LOAD = 15
+
+    }
+
+
+    init {
+
+        Log.file = File(act.filesDir, "log.txt")
+
+        try {
+
+            if (settingsFile.exists()) {
+
+                settings = JSONObject(settingsFile.readText())
+
+            }
+
+        } catch (e: Exception) {
+
+            Log.w("설정 읽기 실패: " + e.message)
+
+        }
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 화면에서 바로 값을 받는 것 (기다리지 않음)
+    // -----------------------------------------------------------
+
+    @JavascriptInterface
+    fun version(): String {
+
+        return BuildConfig.VERSION_NAME
+
+    }
+
+
+    // 저장해 둔 파일 주소(content://...) → 화면에서 재생할 주소
+    @JavascriptInterface
+    fun mediaUrl(path: String): String {
+
+        return LocalMedia.urlOf(path)
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 화면에서 부르는 기능 (결과는 나중에 reply 로)
+    // -----------------------------------------------------------
+
+    @JavascriptInterface
+    fun call(id: Int, name: String, argsText: String) {
+
+        act.runOnUiThread {
+
+            try {
+
+                run(id, name, JSONArray(argsText))
+
+            } catch (e: Exception) {
+
+                Log.w("기능 실패 " + name + ": " + e.message)
+                reply(id, null)
+
+            }
+
+        }
+
+    }
+
+
+    private fun run(id: Int, name: String, args: JSONArray) {
+
+        when (name) {
+
+            "loadSettings" -> reply(id, settings)
+
+            "saveSettings" -> {
+
+                val d = args.optJSONObject(0)
+
+                if (d != null) {
+
+                    for (k in d.keys()) {
+
+                        settings.put(k, d.get(k))
+
+                    }
+
+                    writeSettings()
+
+                }
+
+                reply(id, true)
+
+            }
+
+            "setSkin" -> {
+
+                settings.put("skin", args.optString(0, "skin1"))
+                writeSettings()
+                reply(id, null)
+
+            }
+
+            "openFiles" -> {
+
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+
+                i.addCategory(Intent.CATEGORY_OPENABLE)
+                i.type = "audio/*"
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                ask(PICK_FILES, id, i)
+
+            }
+
+            "openFolder" -> ask(PICK_FOLDER, id, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+
+            "plSave" -> {
+
+                plItems = args.optJSONArray(0)
+
+                val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
+
+                i.addCategory(Intent.CATEGORY_OPENABLE)
+                i.type = "audio/x-mpegurl"
+                i.putExtra(Intent.EXTRA_TITLE, "내 재생목록.m3u8")
+                ask(PL_SAVE, id, i)
+
+            }
+
+            "plLoad" -> {
+
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+
+                i.addCategory(Intent.CATEGORY_OPENABLE)
+                i.type = "*/*"
+                ask(PL_LOAD, id, i)
+
+            }
+
+            "coverPick" -> {
+
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+
+                i.addCategory(Intent.CATEGORY_OPENABLE)
+                i.type = "image/*"
+                ask(PICK_COVER, id, i)
+
+            }
+
+            "coverReset" -> {
+
+                LocalMedia.coverFile(act).delete()
+                reply(id, null)
+
+            }
+
+            "coverGet" -> reply(id, coverUrl())
+
+            "clipRead" -> {
+
+                val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = cm.primaryClip
+                val text = if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(act).toString() else ""
+
+                reply(id, text)
+
+            }
+
+            "ytBrowse" -> {
+
+                val link = args.optString(0, "")
+
+                openExternal(if (link.startsWith("http")) link else "https://m.youtube.com/")
+                reply(id, "outside")
+
+            }
+
+            "ytCacheGet" -> reply(id, null)
+
+            "radioCheck" -> reply(id, JSONObject().put("ok", false))
+
+            "ytInfo", "ytList", "ytExtract" -> reply(id, notYet("유튜브는 다음 업데이트에서 됩니다"))
+
+            "saveRecording" -> reply(id, notYet("녹음은 다음 업데이트에서 됩니다"))
+
+            "showMenu" -> {
+
+                showMenu()
+                reply(id, null)
+
+            }
+
+            "plMenuPopup" -> {
+
+                plMenu()
+                reply(id, null)
+
+            }
+
+            "minimize" -> {
+
+                act.moveTaskToBack(true)
+                reply(id, null)
+
+            }
+
+            "close" -> {
+
+                reply(id, null)
+                act.finishAndRemoveTask()
+
+            }
+
+            // PC 창 전용 기능 (안드로이드에서는 할 일 없음)
+            else -> reply(id, null)
+
+        }
+
+    }
+
+
+    private fun notYet(text: String): JSONObject {
+
+        return JSONObject().put("ok", false).put("error", text)
+
+    }
+
+
+    private fun writeSettings() {
+
+        try {
+
+            settingsFile.writeText(settings.toString(4))
+
+        } catch (e: Exception) {
+
+            Log.w("설정 저장 실패: " + e.message)
+
+        }
+
+    }
+
+
+    private fun coverUrl(): Any? {
+
+        val f = LocalMedia.coverFile(act)
+
+        return if (f.exists()) "https://" + LocalMedia.HOST + "/cover?t=" + f.lastModified() else null
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 고르기 창 (파일 · 폴더 · 사진 · 재생목록)
+    // -----------------------------------------------------------
+
+    @Suppress("DEPRECATION")
+    private fun ask(kind: Int, id: Int, i: Intent) {
+
+        val old = waiting.remove(kind)
+
+        if (old != null) {
+
+            reply(old, null)
+
+        }
+
+        waiting[kind] = id
+
+        try {
+
+            act.startActivityForResult(i, kind)
+
+        } catch (e: Exception) {
+
+            Log.w("고르기 창 열기 실패: " + e.message)
+            waiting.remove(kind)
+            reply(id, null)
+
+        }
+
+    }
+
+
+    fun onPicked(kind: Int, result: Int, data: Intent?) {
+
+        val id = waiting.remove(kind) ?: return
+
+        if (result != android.app.Activity.RESULT_OK || data == null) {
+
+            reply(id, null)
+
+            return
+
+        }
+
+        when (kind) {
+
+            PICK_FILES -> reply(id, pickedFiles(data))
+
+            PICK_FOLDER -> {
+
+                val tree = data.data
+
+                if (tree == null) {
+
+                    reply(id, null)
+
+                    return
+
+                }
+
+                keep(tree)
+
+                // 폴더가 크면 오래 걸리니 뒤에서 찾는다
+                Thread {
+
+                    val out = JSONArray()
+
+                    try {
+
+                        listTree(tree, DocumentsContract.getTreeDocumentId(tree), out, 0)
+
+                    } catch (e: Exception) {
+
+                        Log.w("폴더 읽기 실패: " + e.message)
+
+                    }
+
+                    act.runOnUiThread { reply(id, out) }
+
+                }.start()
+
+            }
+
+            PICK_COVER -> {
+
+                try {
+
+                    act.contentResolver.openInputStream(data.data!!)!!.use { inp ->
+
+                        LocalMedia.coverFile(act).outputStream().use { inp.copyTo(it) }
+
+                    }
+
+                    reply(id, coverUrl())
+
+                } catch (e: Exception) {
+
+                    Log.w("앨범 사진 복사 실패: " + e.message)
+                    reply(id, null)
+
+                }
+
+            }
+
+            PL_SAVE -> reply(id, savePlaylist(data.data!!))
+
+            PL_LOAD -> reply(id, loadPlaylist(data.data!!))
+
+        }
+
+    }
+
+
+    // 고른 파일은 앱을 다시 켜도 열 수 있게 권한을 계속 갖고 있는다
+    private fun keep(uri: Uri) {
+
+        try {
+
+            act.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        } catch (e: Exception) {
+
+            // 계속 갖고 있을 수 없는 파일 (다음 실행 때는 다시 골라야 함)
+
+        }
+
+    }
+
+
+    private fun pickedFiles(data: Intent): JSONArray {
+
+        val uris = ArrayList<Uri>()
+        val clip = data.clipData
+
+        if (clip != null) {
+
+            for (k in 0 until clip.itemCount) {
+
+                uris.add(clip.getItemAt(k).uri)
+
+            }
+
+        } else if (data.data != null) {
+
+            uris.add(data.data!!)
+
+        }
+
+        val out = JSONArray()
+
+        for (u in uris) {
+
+            keep(u)
+            out.put(track(u, nameOf(u)))
+
+        }
+
+        return out
+
+    }
+
+
+    private fun track(u: Uri, name: String): JSONObject {
+
+        return JSONObject()
+            .put("name", name)
+            .put("url", LocalMedia.urlOf(u.toString()))
+            .put("path", u.toString())
+            .put("type", "MP3")
+
+    }
+
+
+    private fun nameOf(u: Uri): String {
+
+        try {
+
+            act.contentResolver.query(u, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+
+                if (c.moveToFirst()) {
+
+                    return c.getString(0)
+
+                }
+
+            }
+
+        } catch (e: Exception) {
+
+            // 이름을 못 읽으면 주소 끝부분을 쓴다
+
+        }
+
+        return Uri.decode(u.lastPathSegment ?: "음악").substringAfterLast('/')
+
+    }
+
+
+    // 폴더 안(하위 폴더 포함)의 음악 파일을 이름 순서로 모은다
+    private fun listTree(tree: Uri, docId: String, out: JSONArray, depth: Int) {
+
+        if (depth > 8) {
+
+            return
+
+        }
+
+        val kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+        val cols = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        )
+        val dirs = ArrayList<Pair<String, String>>()
+        val files = ArrayList<Pair<String, String>>()
+
+        act.contentResolver.query(kids, cols, null, null, null)?.use { c ->
+
+            while (c.moveToNext()) {
+
+                val did = c.getString(0)
+                val name = c.getString(1) ?: ""
+                val mime = c.getString(2) ?: ""
+
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+
+                    dirs.add(Pair(name, did))
+
+                } else if (AUDIO.containsMatchIn(name)) {
+
+                    files.add(Pair(name, did))
+
+                }
+
+            }
+
+        }
+
+        files.sortBy { it.first.lowercase() }
+        dirs.sortBy { it.first.lowercase() }
+
+        for (f in files) {
+
+            out.put(track(DocumentsContract.buildDocumentUriUsingTree(tree, f.second), f.first))
+
+        }
+
+        for (d in dirs) {
+
+            listTree(tree, d.second, out, depth + 1)
+
+        }
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 재생목록 (M3U8): PC 버전과 같은 모양으로 저장 · 읽기
+    // -----------------------------------------------------------
+
+    private fun savePlaylist(u: Uri): JSONObject {
+
+        val items = plItems ?: JSONArray()
+        val lines = ArrayList<String>()
+
+        lines.add("#EXTM3U")
+
+        for (k in 0 until items.length()) {
+
+            val t = items.optJSONObject(k) ?: continue
+            val where = if (t.optString("type") == "YT") t.optString("link") else t.optString("path")
+
+            if (where.isEmpty()) {
+
+                continue
+
+            }
+
+            val len = Math.round(t.optDouble("len", 0.0)).toInt()
+
+            lines.add("#EXTINF:" + (if (len > 0) len else -1) + "," + t.optString("name").replace(Regex("[\\r\\n]"), " "))
+            lines.add(where)
+
+        }
+
+        try {
+
+            act.contentResolver.openOutputStream(u, "wt")!!.use {
+
+                it.write((lines.joinToString("\r\n") + "\r\n").toByteArray(Charsets.UTF_8))
+
+            }
+
+        } catch (e: Exception) {
+
+            Log.w("재생목록 저장 실패: " + e.message)
+
+            return JSONObject().put("ok", false).put("error", "저장하지 못했습니다: " + e.message)
+
+        }
+
+        return JSONObject()
+            .put("ok", true)
+            .put("name", nameOf(u).substringBeforeLast('.'))
+            .put("count", (lines.size - 1) / 2)
+
+    }
+
+
+    private fun loadPlaylist(u: Uri): JSONObject {
+
+        val text: String
+
+        try {
+
+            text = act.contentResolver.openInputStream(u)!!.use { it.readBytes().toString(Charsets.UTF_8) }
+
+        } catch (e: Exception) {
+
+            return JSONObject().put("ok", false).put("error", "재생목록을 읽지 못했습니다: " + e.message)
+
+        }
+
+        val items = JSONArray()
+        var missing = 0
+        var title = ""
+        var len = 0
+
+        for (raw in text.replace("\uFEFF", "").split('\n')) {
+
+            val line = raw.trim()
+
+            if (line.isEmpty()) {
+
+                continue
+
+            }
+
+            if (line.startsWith("#EXTINF:")) {
+
+                val body = line.substring(8)
+
+                len = body.substringBefore(",").trim().toIntOrNull() ?: 0
+                title = body.substringAfter(",", "").trim()
+
+                continue
+
+            }
+
+            if (line.startsWith("#")) {
+
+                continue
+
+            }
+
+            if (line.startsWith("http://") || line.startsWith("https://")) {
+
+                items.put(JSONObject().put("type", "YT").put("name", title.ifEmpty { line }).put("link", line).put("url", "").put("len", maxOf(len, 0)))
+
+            } else if (line.startsWith("content://") && canOpen(Uri.parse(line))) {
+
+                val t = track(Uri.parse(line), title.ifEmpty { nameOf(Uri.parse(line)) })
+
+                items.put(t.put("len", maxOf(len, 0)))
+
+            } else {
+
+                // PC 에서 만든 목록의 C:\... 파일이나 지워진 파일
+                missing++
+
+            }
+
+            title = ""
+            len = 0
+
+        }
+
+        return JSONObject()
+            .put("ok", true)
+            .put("name", nameOf(u).substringBeforeLast('.'))
+            .put("items", items)
+            .put("missing", missing)
+
+    }
+
+
+    private fun canOpen(u: Uri): Boolean {
+
+        return try {
+
+            act.contentResolver.openAssetFileDescriptor(u, "r")?.close()
+            true
+
+        } catch (e: Exception) {
+
+            false
+
+        }
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 메뉴 (PC 의 마우스 오른쪽 버튼 메뉴 = 화면 길게 누르기)
+    // -----------------------------------------------------------
+
+    private fun showMenu() {
+
+        val skin = settings.optString("skin", "skin1")
+        val hasCover = LocalMedia.coverFile(act).exists()
+        val labels = ArrayList<String>()
+        val acts = ArrayList<() -> Unit>()
+
+        fun add(label: String, f: () -> Unit) {
+
+            labels.add(label)
+            acts.add(f)
+
+        }
+
+        add((if (skin == "skin1") "● " else "○ ") + "스킨 1 · 라디오 붐박스") { emit("skin:change", "skin1") }
+        add((if (skin == "skin2") "● " else "○ ") + "스킨 2 · MP3 & YouTube") { emit("skin:change", "skin2") }
+        add("재생목록 저장하기...") { emit("pl:menu", "save") }
+        add("재생목록 불러오기...") { emit("pl:menu", "load") }
+        add("도움말") { emit("help:toggle", null) }
+
+        if (skin == "skin2") {
+
+            add("앨범 사진 바꾸기...") { emit("cover:menu", "pick") }
+
+            if (hasCover) {
+
+                add("앨범 사진 원래대로") { emit("cover:menu", "reset") }
+
+            }
+
+        }
+
+        add("화면 내리기 (소리는 계속)") { act.moveTaskToBack(true) }
+        add("종료") { act.finishAndRemoveTask() }
+
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("cocoNut MP3 " + BuildConfig.VERSION_NAME)
+            .setItems(labels.toTypedArray()) { _, which -> acts[which]() }
+            .show()
+
+    }
+
+
+    private fun plMenu() {
+
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setItems(arrayOf("재생목록 불러오기...", "재생목록 저장하기...")) { _, which ->
+
+                emit("pl:menu", if (which == 0) "load" else "save")
+
+            }
+            .show()
+
+    }
+
+
+    fun openExternal(url: String) {
+
+        try {
+
+            act.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+
+        } catch (e: Exception) {
+
+            Log.w("링크 열기 실패: " + url)
+
+        }
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 화면으로 돌려주기
+    // -----------------------------------------------------------
+
+    private fun reply(id: Int, value: Any?) {
+
+        send("window.__androidReply(" + id + "," + JSONObject.quote(json(value)) + ")")
+
+    }
+
+
+    fun emit(name: String, value: Any?) {
+
+        send("window.__androidEvent && window.__androidEvent(" + JSONObject.quote(name) + "," + JSONObject.quote(json(value)) + ")")
+
+    }
+
+
+    private fun json(v: Any?): String {
+
+        return when (v) {
+
+            null -> "null"
+            is JSONObject -> v.toString()
+            is JSONArray -> v.toString()
+            is String -> JSONObject.quote(v)
+            else -> v.toString()
+
+        }
+
+    }
+
+
+    private fun send(js: String) {
+
+        act.web.post { act.web.evaluateJavascript(js, null) }
+
+    }
+
+}
