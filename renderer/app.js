@@ -3396,7 +3396,9 @@
 
     function buildBigList() {
 
-        const p = mk('div', 'big hidden', skin.panel);
+        // 스킨에 큰 재생목록 자리가 따로 있으면 그것을 쓴다 (세로 스킨: 아래 끝까지, 줄 높게)
+        const BL = skin.bigList || {};
+        const p = mk('div', 'big hidden', BL.box || skin.panel);
         const head = mk('div', '', null, p);
 
         head.style.cssText = 'display:flex;align-items:center;gap:10px;height:34px';
@@ -3418,7 +3420,7 @@
         close.addEventListener('click', () => togglePanel('list'));
 
         ui.bigList = mk('div', 'list', null, p);
-        ui.bigList.style.cssText = 'position:relative;flex-grow:1;--row:36px';
+        ui.bigList.style.cssText = 'position:relative;flex-grow:1;--row:' + (BL.row || 36) + 'px';
         ui.bigPanel = p;
 
     }
@@ -3714,7 +3716,7 @@
         }
 
         renderRows(ui.list, skin.playlist.row, skin.playlist.font);
-        renderRows(ui.bigList, 36, 17);
+        renderRows(ui.bigList, (skin.bigList && skin.bigList.row) || 36, (skin.bigList && skin.bigList.font) || 17);
 
         const c = state.mode === 'radio' ? '(채널 ' + state.found.length + ')' : '(' + state.files.length + '곡)';
 
