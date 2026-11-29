@@ -201,7 +201,7 @@ ImageDraw.Draw(mask).rounded_rectangle((0, 0, body.size[0] - 1, body.size[1] - 1
 
 # ---------------------------------------------------------------
 # 9. 자리 다시 나누기 (아래 좌표는 모두 잘라낸 몸체 기준)
-#    노브 칸을 줄이고, 그만큼 유튜브 칸(+30)과 앨범 · 재생목록 칸(+50)을 키운다.
+#    노브 칸을 줄이고, 유튜브 칸(+30)과 앨범 · 재생목록 칸(+130)을 키운다 (전체 높이 1660).
 #    왼쪽 모드 버튼은 4개(내 음악, YouTube 재생, 라디오, 폴더)로 크게 다시 그린다.
 # ---------------------------------------------------------------
 
@@ -254,7 +254,9 @@ for (sx, sy) in ((36, 1017), (834, 1017), (36, 1198), (834, 1198)):
     lerp_fill(A, sx, sy, sx + 31, sy + 31, sx - 4, sx + 32)
 
 band = cv2.resize(A[KY0:KY1], (A.shape[1], KH), interpolation=cv2.INTER_AREA)
-A = np.concatenate([A[:KY0], band, A[KY1:], np.zeros((KY1 - KY0 - KH, A.shape[1], 3), np.float32)], axis=0)
+# 스킨 2 와 같은 비율(941 x 1740)이 되게 전체 높이를 1660 으로 (늘어나는 줄은 아래 stretch_rows 가 채운다)
+NEW_H = 1660
+A = np.concatenate([A[:KY0], band, A[KY1:], np.zeros((KY1 - KY0 - KH + NEW_H - 1580, A.shape[1], 3), np.float32)], axis=0)
 
 
 def ky(y):
@@ -274,8 +276,9 @@ for (sx, sy) in ((36, 1017), (834, 1017), (36, 1198), (834, 1198)):
 
 # 9-2. 앨범 · 재생목록 칸: 760~800 줄을 50 줄 늘리고, 앨범 사진은 비율을 지켜 다시 붙인다
 photo = ORG[644:833, 40:356].copy()
-A = stretch_rows(A, 760, 800, 50)
-ph = 833 - 644 + 50
+ART_PLUS = 130
+A = stretch_rows(A, 760, 800, ART_PLUS)
+ph = 833 - 644 + ART_PLUS
 pw = int(photo.shape[1] * ph / photo.shape[0])
 big = cv2.resize(photo, (pw, ph), interpolation=cv2.INTER_CUBIC)
 cut = (pw - photo.shape[1]) // 2
@@ -352,6 +355,8 @@ for (ny, sy, txt) in zip(MODE_Y, MODE_SRC, MODE_TXT):
     label(A, txt, 74, ny + MODE_H / 2, 21)
 
 body = Image.fromarray(A.clip(0, 255).astype(np.uint8)).convert('RGBA')
+mask = Image.new('L', body.size, 0)
+ImageDraw.Draw(mask).rounded_rectangle((0, 0, body.size[0] - 1, body.size[1] - 1), radius=46, fill=255)
 body.putalpha(mask)
 body.save(os.path.join(OUT, 'skin.png'))
 body.save(os.path.join(OUT, 'skin.webp'), quality=92, method=6)

@@ -7,19 +7,19 @@ window.SKINS.p1 = {
     name: '세로 스킨 1 · 라디오 다이얼',
     portrait: true,
     width: 898,
-    height: 1580,
-    fill: [0, 0, 898, 1580],
+    height: 1660,
+    fill: [0, 0, 898, 1660],
     dir: 'skins/p1/',
     imageModes: true,                 // 모드 버튼 · FM/AM 은 그림에 그려진 것을 쓴다
     imageBands: true,
     keyGlow: false,                   // 키 불빛 그림(glow-*.png) 없음
-    version: { x: 379, y: 1534, w: 140, size: 14 },
-    jack: { x: 434, y: 1486, r: 18 },
+    version: { x: 379, y: 1614, w: 140, size: 14 },
+    jack: { x: 434, y: 1566, r: 18 },
     menuButton: [36, 18, 67, 55],     // ≡ : 메뉴
     eqButton: [806, 16, 67, 62],      // 톱니 : 이퀄라이저
     cones: [
-        { img: 'coneL.png', x: 66, y: 1286, s: 224 },
-        { img: 'coneR.png', x: 608, y: 1286, s: 224 }
+        { img: 'coneL.png', x: 66, y: 1366, s: 224 },
+        { img: 'coneR.png', x: 608, y: 1366, s: 224 }
     ],
     keys: {
         rec: [161, 98, 75, 55],
@@ -46,9 +46,9 @@ window.SKINS.p1 = {
         AM: [236, 266, 113, 35]
     },
     dial: { box: [370, 192, 501, 116], fm0: 438, fmStep: 19.125, ox: 404, k: 0.4873 },
-    tuningKnob: { img: 'knobT.png', x: 231, y: 1122, s: 101 },
-    volumeKnob: { img: 'knobV.png', x: 580, y: 1122, s: 101 },
-    art: [40, 673, 318, 240],
+    tuningKnob: { img: 'knobT.png', x: 231, y: 1202, s: 101 },
+    volumeKnob: { img: 'knobV.png', x: 580, y: 1202, s: 101 },
+    art: [40, 673, 318, 320],
     yt: {
         input: [236, 518, 420, 64],
         clear: [660, 518, 58, 64],
@@ -75,15 +75,15 @@ window.SKINS.p1 = {
     },
     spectrum: { box: [226, 360, 240, 93], bars: 16, barW: 11, gap: 4 },
     playlist: {
-        box: [390, 710, 473, 200], row: 56, font: 22, dim: [378, 665, 497, 253], count: [500, 680]
+        box: [390, 710, 473, 280], row: 56, font: 22, dim: [378, 665, 497, 333], count: [500, 680]
     },
     plButtons: { boxes: [[700, 666, 48, 38], [761, 666, 47, 38], [-300, -300, 10, 10], [-300, -300, 10, 10]] },      // 큰 재생목록은 왼쪽 PLAYLIST 버튼으로
     vu: [
-        { box: [40, 943, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubL.png', x: 150, y: 89, w: 92, h: 26 } },
-        { box: [469, 943, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubR.png', x: 150, y: 89, w: 92, h: 26 } }
+        { box: [40, 1023, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubL.png', x: 150, y: 89, w: 92, h: 26 } },
+        { box: [469, 1023, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubR.png', x: 150, y: 89, w: 92, h: 26 } }
     ],
     panel: [30, 650, 838, 480],
-    bigList: { box: [30, 650, 838, 900], row: 84, font: 28 }    // 재생목록 큰 창: 아래 끝까지, 줄 높게
+    bigList: { box: [30, 650, 838, 980], row: 84, font: 28 }    // 재생목록 큰 창: 아래 끝까지, 줄 높게
 };
 
 
