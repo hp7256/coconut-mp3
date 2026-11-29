@@ -119,7 +119,7 @@
         maximize: () => {},
         editMenu: () => {},
         close: send('close'),
-        showMenu: send('showMenu'),
+        showMenu: () => showMenu(),
         dragStart: () => {},
         dragEnd: () => {},
         zoom: () => {},
@@ -135,7 +135,7 @@
         onCoverMenu: on('cover:menu'),
         filesDropped: () => Promise.resolve(null),
         plSave: ask('plSave'),
-        plMenuPopup: send('plMenuPopup'),
+        plMenuPopup: () => showPlMenu(),
         plLoad: ask('plLoad'),
         onPlMenu: on('pl:menu'),
         onUpdMsg: on('upd:msg'),
@@ -143,6 +143,181 @@
         onHelp: on('help:toggle')
         // onPickerOpen 은 만들지 않는다 → PC 용 파일 고르기 창(picker.js)은 쓰지 않고 안드로이드 기본 창을 쓴다
     };
+
+
+    // -----------------------------------------------------------
+    // 메뉴 (≡ 버튼 · 화면 길게 누르기)
+    // 안드로이드 기본 창 대신 스킨과 어울리는 금속판 메뉴를 화면 안에 그린다
+    // -----------------------------------------------------------
+
+    const ICON = {
+        skin: '<svg viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M7 6h10"/></svg>',
+        save: '<svg viewBox="0 0 24 24"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>',
+        load: '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v11H3z"/><path d="M12 18v-6M9 15l3-3 3 3"/></svg>',
+        help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg>',
+        photo: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>',
+        reset: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/></svg>',
+        down: '<svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M4 21h16"/></svg>',
+        power: '<svg viewBox="0 0 24 24"><path d="M7 6.5a8 8 0 1 0 10 0"/><path d="M12 3v8"/></svg>'
+    };
+
+    let menuEl = null;
+
+
+    function fire(name, v) {
+
+        for (const fn of handlers[name] || []) {
+
+            fn(v);
+
+        }
+
+    }
+
+
+    function closeMenu() {
+
+        if (!menuEl) {
+
+            return false;
+
+        }
+
+        const m = menuEl;
+
+        menuEl = null;
+        m.classList.remove('show');
+        setTimeout(() => m.remove(), 160);
+
+        return true;
+
+    }
+
+    window.__androidBack = closeMenu;
+
+
+    // items: [{ icon, label, on, act }] 또는 'line' (구분선)
+    function openMenu(title, items) {
+
+        closeMenu();
+
+        const wrap = document.createElement('div');
+        const box = document.createElement('div');
+
+        wrap.className = 'amenu';
+        box.className = 'amenu-box';
+        wrap.appendChild(box);
+
+        const head = document.createElement('div');
+
+        head.className = 'amenu-head';
+        head.innerHTML = '<span class="amenu-logo">' + title + '</span><button type="button" class="amenu-x" aria-label="닫기">✕</button>';
+        box.appendChild(head);
+        head.querySelector('.amenu-x').addEventListener('click', closeMenu);
+
+        for (const it of items) {
+
+            if (it === 'line') {
+
+                const l = document.createElement('div');
+
+                l.className = 'amenu-line';
+                box.appendChild(l);
+
+                continue;
+
+            }
+
+            const b = document.createElement('button');
+
+            b.type = 'button';
+            b.className = 'amenu-item' + (it.on ? ' on' : '') + (it.danger ? ' danger' : '');
+            b.innerHTML = '<span class="amenu-ico">' + (ICON[it.icon] || '') + '</span><span class="amenu-txt">' + it.label + '</span>'
+                + (it.on ? '<span class="amenu-led"></span>' : '');
+            b.addEventListener('click', () => {
+
+                closeMenu();
+                setTimeout(it.act, 60);
+
+            });
+            box.appendChild(b);
+
+        }
+
+        // 바깥(어두운 곳)을 누르면 닫기
+        wrap.addEventListener('click', (e) => {
+
+            if (e.target === wrap) {
+
+                closeMenu();
+
+            }
+
+        });
+
+        document.body.appendChild(wrap);
+        menuEl = wrap;
+        requestAnimationFrame(() => wrap.classList.add('show'));
+
+    }
+
+
+    async function showMenu() {
+
+        const st = (await call('loadSettings')) || {};
+        const cover = await call('coverGet');
+        const portrait = window.innerHeight > window.innerWidth;
+        const skin = st.skin || 'skin1';
+        const pskin = st.pskin || 'p1';
+        const items = [];
+
+        if (portrait) {
+
+            items.push({ icon: 'skin', label: '세로 스킨 1 · 라디오 다이얼', on: pskin === 'p1', act: () => fire('skin:change', 'p1') });
+            items.push({ icon: 'skin', label: '세로 스킨 2 · 카세트 덱', on: pskin === 'p2', act: () => fire('skin:change', 'p2') });
+
+        } else {
+
+            items.push({ icon: 'skin', label: '스킨 1 · 라디오 붐박스', on: skin === 'skin1', act: () => fire('skin:change', 'skin1') });
+            items.push({ icon: 'skin', label: '스킨 2 · MP3 & YouTube', on: skin === 'skin2', act: () => fire('skin:change', 'skin2') });
+
+        }
+
+        items.push('line');
+        items.push({ icon: 'save', label: '재생목록 저장하기', act: () => fire('pl:menu', 'save') });
+        items.push({ icon: 'load', label: '재생목록 불러오기', act: () => fire('pl:menu', 'load') });
+
+        // 앨범 사진 자리가 있는 스킨만
+        if ((!portrait && skin === 'skin2') || (portrait && pskin === 'p1')) {
+
+            items.push({ icon: 'photo', label: '앨범 사진 바꾸기', act: () => fire('cover:menu', 'pick') });
+
+            if (cover) {
+
+                items.push({ icon: 'reset', label: '앨범 사진 원래대로', act: () => fire('cover:menu', 'reset') });
+
+            }
+
+        }
+
+        items.push({ icon: 'help', label: '도움말', act: () => fire('help:toggle', null) });
+        items.push('line');
+        items.push({ icon: 'down', label: '화면 내리기 (소리는 계속)', act: () => call('minimize') });
+        items.push({ icon: 'power', label: '종료', danger: true, act: () => call('close') });
+
+        openMenu('cocoNut MP3 <small>' + (window.api.version || '') + '</small>', items);
+
+    }
+
+
+    function showPlMenu() {
+
+        openMenu('재생목록', [
+            { icon: 'load', label: '재생목록 불러오기', act: () => fire('pl:menu', 'load') },
+            { icon: 'save', label: '재생목록 저장하기', act: () => fire('pl:menu', 'save') }
+        ]);
+
+    }
 
     // 다시 앱으로 돌아왔을 때 (유튜브 링크 복사 후 등)
     on('app:resume')(() => window.dispatchEvent(new Event('focus')));

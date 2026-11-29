@@ -174,7 +174,16 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
 
-        moveTaskToBack(true)
+        // 화면 안의 메뉴가 열려 있으면 메뉴만 닫는다
+        web.evaluateJavascript("window.__androidBack ? window.__androidBack() : false") { r ->
+
+            if (r != "true") {
+
+                moveTaskToBack(true)
+
+            }
+
+        }
 
     }
 
