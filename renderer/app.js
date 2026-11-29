@@ -1571,6 +1571,14 @@
 
         if (m === 'skin') {
 
+            if (skin.portrait) {
+
+                toast('세로 화면은 스킨이 하나입니다. 휴대폰을 눕히면 스킨 1 · 2 를 고를 수 있어요', 5000);
+
+                return;
+
+            }
+
             changeSkin(state.skin === 'skin1' ? 'skin2' : 'skin1');
 
             return;
@@ -2531,7 +2539,8 @@
 
     function build() {
 
-        skin = window.SKINS[state.skin];
+        skin = window.SKINS[skinName()];
+        document.body.classList.toggle('portrait', !!skin.portrait);
         stage.innerHTML = '';
         ui = {};
         stage.style.width = skin.width + 'px';
@@ -3842,9 +3851,32 @@
 
 
     // 창 크기에 맞춰 스킨 전체를 비율 그대로 키우고 줄인다
+    // 안드로이드 세로 화면이면 세로 전용 스킨, 아니면 고른 스킨
+    function skinName() {
+
+        if (api.portraitSkin && window.innerHeight > window.innerWidth && window.SKINS[api.portraitSkin]) {
+
+            return api.portraitSkin;
+
+        }
+
+        return state.skin;
+
+    }
+
+
     function resize() {
 
         if (!skin) {
+
+            return;
+
+        }
+
+        // 휴대폰을 돌려 세로 ↔ 가로가 바뀌면 화면을 새로 만든다
+        if (skin !== window.SKINS[skinName()]) {
+
+            build();
 
             return;
 
@@ -3854,7 +3886,20 @@
         const H = window.innerHeight;
         const full = Math.abs(W / H - skin.width / skin.height) > 0.01;
 
-        if (full && skin.fill) {
+        if (full && skin.fill && api.keepRatio) {
+
+            // 안드로이드 가로 화면: 몸체 비율을 지키고 남는 양옆(위아래)은 검게
+            const f = skin.fill;
+            const k = Math.min(W / f[2], H / f[3]);
+            const ox = (W - f[2] * k) / 2 - f[0] * k;
+            const oy = (H - f[3] * k) / 2 - f[1] * k;
+
+            document.body.classList.add('full');
+            stage.style.setProperty('--cx', 1);
+            stage.style.setProperty('--cy', 1);
+            stage.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
+
+        } else if (full && skin.fill) {
 
             // 최대화: 몸체만 화면 가로 · 세로에 꽉 채우고, 바탕화면은 검게 가린다
             const f = skin.fill;

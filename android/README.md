@@ -15,7 +15,16 @@ android/
         android.html        ← 안드로이드용 시작 화면 (PC 의 index.html 대신)
         android-api.js      ← 안드로이드용 window.api + 터치를 마우스 신호로 바꾸기
         android.css         ← 안드로이드 전용 화면 조정
+        skins-portrait.js   ← 세로 화면 스킨 좌표표
+        skins/skin2p/       ← 세로 화면 스킨 그림 (스킨 2 조각을 세로로 재배치)
+    tools/make-portrait-skin.py ← 세로 스킨 그림 만드는 도구 (python3 make-portrait-skin.py 스킨2.webp 결과.png)
 ```
+
+## 화면 방향
+
+- 세로: 세로 전용 스킨 (스킨 2 조각 재배치, 큰 재생목록)
+- 가로: 스킨 1 · 2 (몸체 비율을 지키고 남는 양옆은 검게)
+- 휴대폰을 돌리면 소리가 끊기지 않고 스킨만 바뀝니다.
 
 화면 코드(app.js, skins.js, audio.js, style.css, 스킨 이미지)는 PC 버전의 `renderer` 폴더를
 그대로 가져다 씁니다. 그래서 PC 화면을 고치면 안드로이드에도 같이 반영됩니다.
