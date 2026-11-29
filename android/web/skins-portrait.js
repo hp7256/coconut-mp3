@@ -53,8 +53,8 @@ window.SKINS.p1 = {
         input: [236, 518, 420, 64],
         clear: [660, 518, 58, 64],
         paste: [724, 518, 140, 64],
-        play: [40, 594, 260, 50],
-        extract: [310, 594, 552, 50],
+        play: [40, 594, 406, 50],
+        extract: [456, 594, 406, 50],
         drawn: true,
         ytOnly: true,                     // 유튜브 링크만 붙여넣기
         placeholder: 'YouTube 링크'
@@ -156,8 +156,8 @@ window.SKINS.p2 = {
         input: [222, 596, 500, 46],
         clear: [726, 596, 46, 46],
         paste: [776, 596, 130, 46],
-        play: [36, 648, 250, 40],
-        extract: [294, 648, 612, 40],
+        play: [36, 648, 431, 40],
+        extract: [475, 648, 431, 40],
         drawn: true,
         ytOnly: true,
         placeholder: 'YouTube 링크'
