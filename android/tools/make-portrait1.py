@@ -290,7 +290,10 @@ for y in range(514, 624):
 
 A = stretch_rows(A, 590, 600, 30)
 
-# 9-4. 왼쪽 모드 버튼: 6개 → 4개 (음원추출 · 재생목록 버튼 빼고 높이 63)
+# 재생목록 머리의 ≡(크게 보기) 버튼 그림 지우기 (왼쪽 PLAYLIST 버튼으로 대신)
+lerp_fill(A, 815, 663, 873, 707, 811, 874)
+
+# 9-4. 왼쪽 모드 버튼: 6개 → 5개 (음원추출 빼고 높이 50, 글자는 영어)
 tpl = ORG[406:444, 18:192].copy()                   # '폴더' 버튼 몸체
 tpl_u8 = tpl.clip(0, 255).astype(np.uint8)
 m = np.zeros(tpl_u8.shape[:2], np.uint8)
@@ -314,19 +317,39 @@ for y in range(212, 499):
 
     A[y, 12:198] = gap[(y - 212) % gap.shape[0]]
 
-MODE_Y = [216, 287, 358, 429]
-MODE_H = 63
-SRC = [216, 261, 356, 406]                           # 내 음악, YouTube 재생, 라디오, 폴더 (원래 자리)
+# 5개 버튼 (스킨 2 처럼 영어): 아이콘은 원래 버튼에서, 글자는 새로 쓴다
+MODE_H = 50
+MODE_Y = [216 + i * (MODE_H + 7) for i in range(5)]
+MODE_SRC = [216, 261, 356, 406, 454]                 # 내 음악, YouTube 재생, 라디오, 폴더, 재생목록 (원래 자리)
+MODE_TXT = ['MP3', 'YOUTUBE', 'RADIO', 'FOLDER', 'PLAYLIST']
+FONT = '/usr/share/fonts/opentype/inter/Inter-SemiBold.otf'
 
-for (ny, sy) in zip(MODE_Y, SRC):
+
+def label(img, text, x, cy, size):
+
+    # 글자를 조금 좁게 (스킨 2 의 글자 느낌) 써서 흰색으로 얹는다
+    f = ImageFont.truetype(FONT, size)
+    l, t, r, bt = f.getbbox(text)
+    tw, th = r - l + 4, bt - t + 4
+    m = Image.new('L', (tw, th), 0)
+    ImageDraw.Draw(m).text((2 - l, 2 - t), text, font=f, fill=255)
+    m = m.resize((int(tw * 0.86), th), Image.LANCZOS)
+    a = (np.asarray(m).astype(np.float32) / 255)[..., None]
+    y = int(cy - th / 2)
+    h, w = a.shape[:2]
+    img[y:y + h, x:x + w] = img[y:y + h, x:x + w] * (1 - a) + np.array([240, 240, 240], np.float32) * a
+
+
+for (ny, sy, txt) in zip(MODE_Y, MODE_SRC, MODE_TXT):
 
     A[ny:ny + MODE_H, 18:192] = tall_button(MODE_H)
 
-    # 아이콘 · 글자 (밝은 부분만) 옮겨 붙이기
-    g = ORG[sy + 3:sy + 35, 24:190]
+    # 아이콘 (밝은 부분만) 옮겨 붙이기
+    g = ORG[sy + 3:sy + 35, 22:68]
     a = np.clip((g.max(axis=2, keepdims=True) - 70) / 90, 0, 1)
     dy = ny + (MODE_H - g.shape[0]) // 2
-    A[dy:dy + g.shape[0], 24:190] = A[dy:dy + g.shape[0], 24:190] * (1 - a) + g * a
+    A[dy:dy + g.shape[0], 22:68] = A[dy:dy + g.shape[0], 22:68] * (1 - a) + g * a
+    label(A, txt, 74, ny + MODE_H / 2, 21)
 
 body = Image.fromarray(A.clip(0, 255).astype(np.uint8)).convert('RGBA')
 body.putalpha(mask)
