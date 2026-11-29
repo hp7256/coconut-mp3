@@ -10,7 +10,7 @@ import sys
 import os
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SRC = sys.argv[1]
 OUT = sys.argv[2]
@@ -270,6 +270,32 @@ Image.fromarray(off.clip(0, 255).astype(np.uint8)).save(os.path.join(OUT, 'power
 
 CROP = (0, 56, 941, 1668)
 body = rgb.crop(CROP)
+
+# ---------------------------------------------------------------
+# 9. 표시창과 카세트 사이에 유튜브 줄(128 줄)을 끼운다 (스킨 1 처럼 늘 보이게)
+#    휴대폰 세로 화면은 그림보다 길어서 높이를 늘려도 넉넉하다
+# ---------------------------------------------------------------
+
+YT_Y, YT_H = 578, 128
+B = np.array(body.convert('RGB'))
+metal = B[572:584]
+band = np.concatenate([metal] * (YT_H // len(metal) + 1), axis=0)[:YT_H].copy()
+bp = Image.fromarray(band)
+d = ImageDraw.Draw(bp)
+
+# 판: 밝은 금속 테두리 → 어두운 테두리 → 검은 바탕
+d.rounded_rectangle((18, 5, 922, 122), radius=16, fill=(205, 207, 210))
+d.rounded_rectangle((21, 8, 919, 119), radius=14, fill=(58, 58, 60))
+d.rounded_rectangle((25, 12, 915, 115), radius=11, fill=(14, 14, 15))
+
+# 유튜브 로고 (빨간 둥근 네모 + 흰 세모 + YouTube 글자)
+d.rounded_rectangle((42, 29, 90, 63), radius=9, fill=(235, 25, 25))
+d.polygon([(60, 37), (60, 55), (75, 46)], fill=(255, 255, 255))
+f = ImageFont.truetype('/usr/share/fonts/opentype/inter/Inter-Bold.otf', 27)
+d.text((96, 46), 'YouTube', font=f, fill=(245, 245, 245), anchor='lm')
+
+B = np.concatenate([B[:YT_Y], np.asarray(bp), B[YT_Y:]], axis=0)
+body = Image.fromarray(B).convert('RGBA')
 mask = Image.new('L', body.size, 0)
 ImageDraw.Draw(mask).rounded_rectangle((0, 0, body.size[0] - 1, body.size[1] - 1), radius=40, fill=255)
 body.putalpha(mask)

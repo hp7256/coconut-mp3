@@ -93,18 +93,18 @@ window.SKINS.p2 = {
     name: '세로 스킨 2 · 카세트 덱',
     portrait: true,
     width: 941,
-    height: 1612,
-    fill: [0, 0, 941, 1612],
+    height: 1740,
+    fill: [0, 0, 941, 1740],
     dir: 'skins/p2/',
     imageModes: true,
     imageBands: true,
     keyGlow: false,
-    version: { x: 400, y: 1578, w: 140, size: 14 },
+    version: { x: 400, y: 1706, w: 140, size: 14 },
     menuButton: [36, 26, 74, 62],     // ≡ : 메뉴
     eqButton: [822, 20, 82, 70],      // 톱니 : 이퀄라이저
     cones: [
-        { img: 'coneL.png', x: 34, y: 1306, s: 256 },
-        { img: 'coneR.png', x: 650, y: 1306, s: 256 }
+        { img: 'coneL.png', x: 34, y: 1434, s: 256 },
+        { img: 'coneR.png', x: 650, y: 1434, s: 256 }
     ],
     keys: {
         rec: [150, 139, 85, 73],
@@ -118,11 +118,11 @@ window.SKINS.p2 = {
         eject: [828, 139, 80, 73]
     },
     deckKeys: {
-        rew: [75, 892, 90, 44],
-        stop: [174, 892, 91, 44],
-        play: [274, 892, 91, 44],
-        pause: [375, 892, 90, 44],
-        ff: [473, 892, 91, 44]
+        rew: [75, 1020, 90, 44],
+        stop: [174, 1020, 91, 44],
+        play: [274, 1020, 91, 44],
+        pause: [375, 1020, 90, 44],
+        ff: [473, 1020, 91, 44]
     },
     power: [30, 132, 108, 86],
     powerOff: { img: 'powerOff.png', box: [26, 126, 116, 104] },
@@ -134,33 +134,30 @@ window.SKINS.p2 = {
         { id: 'list', label: '재생목록', box: [750, 261, 167, 56] }
     ],
     bands2: {
-        FM: [650, 1167, 100, 53],
-        AM: [756, 1167, 96, 53]
+        FM: [650, 1295, 100, 53],
+        AM: [756, 1295, 96, 53]
     },
     dial: {
-        box: [205, 989, 695, 116], fm0: 303.5, fmStep: 26.675,
+        box: [205, 1117, 695, 116], fm0: 303.5, fmStep: 26.675,
         amXs: [310.5, 371.5, 437.5, 497.5, 560, 627.5, 695.5, 761.5, 828]
     },
-    freq: { box: [370, 1143, 235, 40] },
-    tuneDown: [377, 1200, 81, 42],
-    tuneUp: [517, 1200, 86, 42],
-    tuningKnob: { img: 'knobT.png', x: 208, y: 1137, s: 104 },
-    volumeKnob: { img: 'knobV.png', x: 370, y: 1324, s: 200 },
+    freq: { box: [370, 1271, 235, 40] },
+    tuneDown: [377, 1328, 81, 42],
+    tuneUp: [517, 1328, 86, 42],
+    tuningKnob: { img: 'knobT.png', x: 208, y: 1265, s: 104 },
+    volumeKnob: { img: 'knobV.png', x: 370, y: 1452, s: 200 },
     reels: [
-        { img: 'reelL.png', x: 174, y: 719, s: 86 },
-        { img: 'reelR.png', x: 375, y: 719, s: 86 }
+        { img: 'reelL.png', x: 174, y: 847, s: 86 },
+        { img: 'reelR.png', x: 375, y: 847, s: 86 }
     ],
-    // 라디오: 카세트 자리에 방송 목록. 유튜브: 카세트는 보이고 위 글자 줄 · 아래 버튼 줄에 링크 칸 · 버튼
-    screen: {
-        box: [26, 592, 574, 356], modes: ['radio'], radioUp: 108,
-        ytBg: [[36, 598, 556, 52], [66, 886, 524, 56]]
-    },
+    // 라디오: 카세트 자리에 방송 목록 (유튜브 줄은 표시창 아래에 늘 있다)
+    screen: { box: [26, 720, 574, 356], modes: ['radio'], radioUp: 108 },
     yt: {
-        input: [42, 602, 376, 44],
-        clear: [422, 602, 44, 44],
-        paste: [470, 602, 116, 44],
-        play: [72, 890, 200, 48],
-        extract: [278, 890, 308, 48],
+        input: [222, 596, 500, 46],
+        clear: [726, 596, 46, 46],
+        paste: [776, 596, 130, 46],
+        play: [36, 648, 250, 40],
+        extract: [294, 648, 612, 40],
         drawn: true,
         ytOnly: true,
         placeholder: 'YouTube 링크'
@@ -181,13 +178,13 @@ window.SKINS.p2 = {
     },
     spectrum: { box: [46, 384, 312, 112], bars: 16, barW: 15, gap: 4 },
     playlist: {
-        box: [40, 756, 546, 184], row: 46, font: 20, dim: [26, 592, 574, 356], count: [54, 722]
+        box: [40, 884, 546, 184], row: 46, font: 20, dim: [26, 720, 574, 356], count: [54, 850]
     },
-    plButtons: { boxes: [[442, 714, 44, 36], [492, 714, 44, 36], [-300, -300, 10, 10], [-300, -300, 10, 10]] },
+    plButtons: { boxes: [[442, 842, 44, 36], [492, 842, 44, 36], [-300, -300, 10, 10], [-300, -300, 10, 10]] },
     vu: [
-        { box: [622, 612, 283, 132], pivot: [145, 133], len: 100, min: -48, max: 54, hub: { img: 'hubL.png', x: 108, y: 111, w: 80, h: 19 } },
-        { box: [623, 777, 283, 132], pivot: [145, 133], len: 100, min: -48, max: 54, hub: { img: 'hubR.png', x: 108, y: 111, w: 80, h: 19 } }
+        { box: [622, 740, 283, 132], pivot: [145, 133], len: 100, min: -48, max: 54, hub: { img: 'hubL.png', x: 108, y: 111, w: 80, h: 19 } },
+        { box: [623, 905, 283, 132], pivot: [145, 133], len: 100, min: -48, max: 54, hub: { img: 'hubR.png', x: 108, y: 111, w: 80, h: 19 } }
     ],
-    panel: [26, 592, 889, 356],
-    bigList: { box: [26, 592, 889, 990], row: 84, font: 28 }
+    panel: [26, 720, 889, 356],
+    bigList: { box: [26, 720, 889, 990], row: 84, font: 28 }
 };

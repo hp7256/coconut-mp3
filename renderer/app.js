@@ -3032,7 +3032,8 @@
 
             }
 
-            layer = ui.screenYt;
+            // ytBg 가 없으면 유튜브 줄은 그림에 늘 보이는 자리에 둔다
+            layer = skin.screen.ytBg ? ui.screenYt : null;
 
         }
 
@@ -3860,7 +3861,7 @@
             const show = S.modes.indexOf(state.mode) >= 0;
 
             ui.screen.classList.toggle('hidden', !show);
-            ui.screenYt.classList.toggle('hidden', state.mode !== 'yt');
+            ui.screenYt.classList.toggle('hidden', state.mode !== 'yt' || !S.ytBg);
             ui.screenList.style.transform = radio ? 'translateY(' + (-S.radioUp) + 'px)' : '';
             ui.list.style.height = (skin.playlist.box[3] + (radio ? S.radioUp : 0)) + 'px';
 
