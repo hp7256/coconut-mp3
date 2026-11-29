@@ -35,28 +35,28 @@ window.SKINS.p1 = {
     power: [13, 98, 125, 55],
     powerLedOff: [30, 106, 40],
     modes: [
-        { id: 'mp3', label: '내 음악 (MP3)', box: [18, 216, 173, 38] },
-        { id: 'yt', label: 'YouTube 재생', box: [18, 261, 173, 39] },
-        { id: 'extract', label: 'YouTube 음원추출', box: [18, 308, 173, 38] },
-        { id: 'radio', label: '라디오 (FM/AM)', box: [18, 356, 173, 39] },
-        { id: 'folder', label: '폴더', box: [18, 406, 173, 38] },
-        { id: 'list', label: '재생목록', box: [18, 454, 173, 40] }
+        { id: 'mp3', label: '내 음악 (MP3)', box: [18, 216, 174, 63] },
+        { id: 'yt', label: 'YouTube 재생', box: [18, 287, 174, 63] },
+        { id: 'radio', label: '라디오 (FM/AM)', box: [18, 358, 174, 63] },
+        { id: 'folder', label: '폴더', box: [18, 429, 174, 63] }
     ],
     bands: {
         FM: [235, 223, 115, 40],
         AM: [236, 266, 113, 35]
     },
     dial: { box: [370, 192, 501, 116], fm0: 438, fmStep: 19.125, ox: 404, k: 0.4873 },
-    tuningKnob: { img: 'knobT.png', x: 198, y: 1059, s: 158 },
-    volumeKnob: { img: 'knobV.png', x: 549, y: 1059, s: 158 },
-    art: [40, 643, 318, 190],
+    tuningKnob: { img: 'knobT.png', x: 231, y: 1122, s: 101 },
+    volumeKnob: { img: 'knobV.png', x: 580, y: 1122, s: 101 },
+    art: [40, 673, 318, 240],
     yt: {
-        input: [308, 528, 495, 32],
-        clear: [806, 526, 36, 36],
-        play: [158, 573, 196, 40],
-        extract: [426, 573, 297, 40],
-        settings: [783, 573, 65, 40],
-        placeholder: 'YouTube · 사운드클라우드 링크'
+        input: [236, 518, 420, 64],
+        clear: [660, 518, 58, 64],
+        paste: [724, 518, 140, 64],
+        play: [40, 594, 260, 50],
+        extract: [310, 594, 552, 50],
+        drawn: true,
+        ytOnly: true,                     // 유튜브 링크만 붙여넣기
+        placeholder: 'YouTube 링크'
     },
     lcd: {
         box: [216, 333, 667, 167],
@@ -74,14 +74,14 @@ window.SKINS.p1 = {
     },
     spectrum: { box: [226, 360, 240, 93], bars: 16, barW: 11, gap: 4 },
     playlist: {
-        box: [390, 680, 473, 150], row: 30, font: 17, dim: [378, 635, 497, 203], count: [500, 650]
+        box: [390, 710, 473, 200], row: 44, font: 19, dim: [378, 665, 497, 253], count: [500, 680]
     },
-    plButtons: { boxes: [[700, 636, 48, 38], [761, 636, 47, 38], [-300, -300, 10, 10], [821, 636, 49, 38]] },
+    plButtons: { boxes: [[700, 666, 48, 38], [761, 666, 47, 38], [-300, -300, 10, 10], [821, 666, 49, 38]] },
     vu: [
-        { box: [40, 863, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubL.png', x: 150, y: 89, w: 92, h: 26 } },
-        { box: [469, 863, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubR.png', x: 150, y: 89, w: 92, h: 26 } }
+        { box: [40, 943, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubL.png', x: 150, y: 89, w: 92, h: 26 } },
+        { box: [469, 943, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubR.png', x: 150, y: 89, w: 92, h: 26 } }
     ],
-    panel: [30, 620, 838, 440]
+    panel: [30, 650, 838, 480]
 };
 
 

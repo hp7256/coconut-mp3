@@ -1997,6 +1997,53 @@
     }
 
 
+    // 링크 칸에 넣을 수 있는 주소 (유튜브만 받는 스킨이면 유튜브만)
+    function okLink(u) {
+
+        if (skin && skin.yt && skin.yt.ytOnly) {
+
+            return isYoutube(u) || isYtList(u);
+
+        }
+
+        return isLink(u);
+
+    }
+
+
+    // 붙여넣기 버튼: 복사해 둔 주소가 유튜브 링크일 때만 링크 칸에 넣는다
+    async function pasteLink() {
+
+        let text = '';
+
+        try {
+
+            text = ((await api.clipRead()) || '').trim();
+
+        } catch (e) {
+
+            text = '';
+
+        }
+
+        if (!text) {
+
+            toast('복사한 링크가 없습니다 · 유튜브에서 링크를 복사하세요', 4000);
+
+        } else if (/\s/.test(text) || !okLink(text)) {
+
+            toast('유튜브 링크가 아니라서 붙여넣지 않았습니다', 4000);
+
+        } else {
+
+            lastClip = text;
+            showLink(text);
+
+        }
+
+    }
+
+
     // 목록 오른쪽 작은 표시: YT · SC(사운드클라우드) · WEB
     function linkTag(u) {
 
@@ -2028,7 +2075,7 @@
 
         }
 
-        if (!text || text === lastClip || /\s/.test(text) || !isLink(text)) {
+        if (!text || text === lastClip || /\s/.test(text) || !okLink(text)) {
 
             return;
 
@@ -3015,7 +3062,34 @@
             }
 
         });
-        hot(y.clear, '링크 지우기', () => {
+        // 유튜브 링크만 받는 스킨: 링크 칸에 다른 글을 붙여넣지 못하게
+        if (y.ytOnly) {
+
+            ui.url.addEventListener('paste', (e) => {
+
+                const t = ((e.clipboardData && e.clipboardData.getData('text')) || '').trim();
+
+                if (!okLink(t)) {
+
+                    e.preventDefault();
+                    toast('유튜브 링크가 아니라서 붙여넣지 않았습니다', 4000);
+
+                }
+
+            });
+
+        }
+
+        if (y.paste) {
+
+            const pb = hot(y.paste, '붙여넣기', pasteLink);
+
+            pb.classList.add('ytb');
+            pb.innerHTML = '<svg width="22" height="24" viewBox="0 0 22 24"><rect x="3" y="4" width="16" height="18" rx="2.5" fill="none" stroke="#fff" stroke-width="2"/><rect x="7" y="1.5" width="8" height="5" rx="1.5" fill="#2a2a2c" stroke="#fff" stroke-width="1.8"/></svg><span>붙여넣기</span>';
+
+        }
+
+        const clr = hot(y.clear, '링크 지우기', () => {
 
             state.url = '';
             ui.url.value = '';
@@ -3037,9 +3111,11 @@
         // 그림에 버튼이 없는 스킨: 코드로 그린다
         if (y.drawn) {
 
+            clr.classList.add('ytb');
+            clr.innerHTML = icon('close');
             ytPlay.classList.add('ytb');
             ytPlay.innerHTML = icon('play') + '<span>링크 재생</span>';
-            ytExt.classList.add('ytb');
+            ytExt.classList.add('ytb', 'ext');
             ytExt.innerHTML = icon('down') + '<span>음원 추출 (MP3)</span>';
 
         }

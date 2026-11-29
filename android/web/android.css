@@ -15,7 +15,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 body.android .winbtn[aria-label="최대화"]{display:none !important}
 
 /* 세로 스킨: 링크 칸 글자를 키운다 */
-body.portrait input.yt{font-size:18px}
+body.portrait input.yt{font-size:22px;padding-left:14px}
 
 /* 메뉴: 스킨과 어울리는 금속판 + 주황 불빛 */
 .amenu{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;

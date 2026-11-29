@@ -198,6 +198,137 @@ CROP = (22, 72, 920, 1652)
 body = rgb.crop(CROP)
 mask = Image.new('L', body.size, 0)
 ImageDraw.Draw(mask).rounded_rectangle((0, 0, body.size[0] - 1, body.size[1] - 1), radius=46, fill=255)
+
+# ---------------------------------------------------------------
+# 9. 자리 다시 나누기 (아래 좌표는 모두 잘라낸 몸체 기준)
+#    노브 칸을 줄이고, 그만큼 유튜브 칸(+30)과 앨범 · 재생목록 칸(+50)을 키운다.
+#    왼쪽 모드 버튼은 4개(내 음악, YouTube 재생, 라디오, 폴더)로 크게 다시 그린다.
+# ---------------------------------------------------------------
+
+A = np.array(body.convert('RGB')).astype(np.float32)
+ORG = A.copy()
+
+
+def lerp_fill(a, x0, y0, x1, y1, lx, rx):
+
+    # 줄마다 lx 열 색 → rx 열 색으로 이어 칠한다 (가로 결 금속판에 맞음)
+    t = np.linspace(0, 1, x1 - x0)[:, None]
+
+    for y in range(y0, y1):
+
+        c0 = a[y, lx:lx + 3].mean(axis=0)
+        c1 = a[y, rx:rx + 3].mean(axis=0)
+        a[y, x0:x1] = c0 * (1 - t) + c1 * t
+
+
+def put(a, piece, x, y, soft=2.0):
+
+    # 조각을 가장자리 부드럽게 붙인다
+    h, w = piece.shape[:2]
+    m = np.zeros((h, w), np.float32)
+    m[2:h - 2, 2:w - 2] = 1
+    m = cv2.GaussianBlur(m, (0, 0), soft)[..., None]
+    a[y:y + h, x:x + w] = a[y:y + h, x:x + w] * (1 - m) + piece * m
+
+
+def stretch_rows(a, y0, y1, extra):
+
+    # y0~y1 줄을 extra 만큼 늘린다 (아래는 그만큼 밀려 내려가고, 맨 아래 extra 줄은 버린다)
+    mid = cv2.resize(a[y0:y1], (a.shape[1], y1 - y0 + extra), interpolation=cv2.INTER_LINEAR)
+
+    return np.concatenate([a[:y0], mid, a[y1:a.shape[0] - extra]], axis=0)
+
+
+# 9-1. 노브 칸 (1005~1242) 을 157 줄로 줄인다: 노브는 0.64 배로 줄여 다시 붙인다
+KS = 0.64
+KY0, KY1, KH = 1005, 1242, 157
+knobL = A[1015:1232, 158:420].copy()
+knobR = A[1015:1232, 505:765].copy()
+screw = A[1017:1047, 36:66].copy()
+
+lerp_fill(A, 150, 1012, 433, 1236, 146, 434)
+lerp_fill(A, 466, 1012, 802, 1236, 462, 803)
+
+for (sx, sy) in ((36, 1017), (834, 1017), (36, 1198), (834, 1198)):
+
+    lerp_fill(A, sx, sy, sx + 31, sy + 31, sx - 4, sx + 32)
+
+band = cv2.resize(A[KY0:KY1], (A.shape[1], KH), interpolation=cv2.INTER_AREA)
+A = np.concatenate([A[:KY0], band, A[KY1:], np.zeros((KY1 - KY0 - KH, A.shape[1], 3), np.float32)], axis=0)
+
+
+def ky(y):
+
+    return KY0 + (y - KY0) * KH / (KY1 - KY0)
+
+
+for (piece, cx, cy) in ((knobL, 289, 1123.5), (knobR, 635, 1123.5)):
+
+    h, w = piece.shape[:2]
+    sm = cv2.resize(piece, (int(w * KS), int(h * KS)), interpolation=cv2.INTER_AREA)
+    put(A, sm, int(cx - sm.shape[1] / 2), int(ky(cy) - sm.shape[0] / 2))
+
+for (sx, sy) in ((36, 1017), (834, 1017), (36, 1198), (834, 1198)):
+
+    put(A, screw, sx, int(ky(sy + 15) - 15), 1.0)
+
+# 9-2. 앨범 · 재생목록 칸: 760~800 줄을 50 줄 늘리고, 앨범 사진은 비율을 지켜 다시 붙인다
+photo = ORG[644:833, 40:356].copy()
+A = stretch_rows(A, 760, 800, 50)
+ph = 833 - 644 + 50
+pw = int(photo.shape[1] * ph / photo.shape[0])
+big = cv2.resize(photo, (pw, ph), interpolation=cv2.INTER_CUBIC)
+cut = (pw - photo.shape[1]) // 2
+put(A, big[:, cut:cut + photo.shape[1]], 40, 644, 1.2)
+
+# 9-3. 유튜브 칸: 링크 칸 · 버튼 · 톱니를 지우고(코드로 다시 그림) 600 줄에서 30 줄 늘린다
+for y in range(514, 624):
+
+    c = A[y, 38:41].mean(axis=0)
+    x0 = 228 if y < 568 else 32
+    A[y, x0:868] = c
+
+A = stretch_rows(A, 590, 600, 30)
+
+# 9-4. 왼쪽 모드 버튼: 6개 → 4개 (음원추출 · 재생목록 버튼 빼고 높이 63)
+tpl = ORG[406:444, 18:192].copy()                   # '폴더' 버튼 몸체
+tpl_u8 = tpl.clip(0, 255).astype(np.uint8)
+m = np.zeros(tpl_u8.shape[:2], np.uint8)
+m[6:32, 8:168] = 255
+tpl = cv2.inpaint(tpl_u8, m, 5, cv2.INPAINT_TELEA).astype(np.float32)
+
+
+def tall_button(h):
+
+    # 위 · 아래 12 줄은 그대로, 가운데만 늘린다 (둥근 모서리가 찌그러지지 않게)
+    top, bot = tpl[:12], tpl[-12:]
+    mid = cv2.resize(tpl[12:-12], (tpl.shape[1], h - 24), interpolation=cv2.INTER_LINEAR)
+
+    return np.concatenate([top, mid, bot], axis=0)
+
+
+# 버튼 사이 금속 바탕: 버튼 사이 틈 줄을 되풀이해 깐다
+gap = ORG[446:453, 12:198].copy()
+
+for y in range(212, 499):
+
+    A[y, 12:198] = gap[(y - 212) % gap.shape[0]]
+
+MODE_Y = [216, 287, 358, 429]
+MODE_H = 63
+SRC = [216, 261, 356, 406]                           # 내 음악, YouTube 재생, 라디오, 폴더 (원래 자리)
+
+for (ny, sy) in zip(MODE_Y, SRC):
+
+    A[ny:ny + MODE_H, 18:192] = tall_button(MODE_H)
+
+    # 아이콘 · 글자 (밝은 부분만) 옮겨 붙이기
+    g = ORG[sy + 3:sy + 35, 24:190]
+    a = np.clip((g.max(axis=2, keepdims=True) - 70) / 90, 0, 1)
+    dy = ny + (MODE_H - g.shape[0]) // 2
+    A[dy:dy + g.shape[0], 24:190] = A[dy:dy + g.shape[0], 24:190] * (1 - a) + g * a
+
+body = Image.fromarray(A.clip(0, 255).astype(np.uint8)).convert('RGBA')
 body.putalpha(mask)
 body.save(os.path.join(OUT, 'skin.png'))
 body.save(os.path.join(OUT, 'skin.webp'), quality=92, method=6)
