@@ -1,0 +1,41 @@
+# 안드로이드 APK 릴리스
+# android-v0.1.0 같은 태그를 올리면 APK 를 만들어 "미리 보기(prerelease)" 릴리스로 올린다.
+# 미리 보기 릴리스는 PC 버전의 새 버전 확인(releases/latest)에 잡히지 않는다.
+
+name: android-release
+
+on:
+    push:
+        tags:
+            - 'android-v*'
+
+permissions:
+    contents: write
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-java@v4
+              with:
+                  distribution: temurin
+                  java-version: 17
+
+            - uses: gradle/actions/setup-gradle@v4
+
+            - name: APK 만들기
+              working-directory: android
+              run: ./gradlew assembleDebug --no-daemon
+
+            - name: 릴리스 올리기
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  cp android/app/build/outputs/apk/debug/app-debug.apk cocoNut-MP3.apk
+                  gh release create "$GITHUB_REF_NAME" cocoNut-MP3.apk \
+                      --prerelease \
+                      --title "cocoNut MP3 안드로이드 ${GITHUB_REF_NAME#android-v}" \
+                      --notes "안드로이드 시험판. 휴대폰에서 cocoNut-MP3.apk 를 눌러 받아 설치하세요. (처음 설치할 때 '출처를 알 수 없는 앱' 설치를 허용해야 합니다)"
