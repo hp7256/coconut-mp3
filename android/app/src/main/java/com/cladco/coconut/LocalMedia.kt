@@ -44,7 +44,14 @@ object LocalMedia {
 
             }
 
-            val total = afd.length
+            // 음악 앱 · 파일 앱이 준 파일은 길이를 안 알려 주는 경우가 많다 → 파일 자체에서 읽는다
+            var total = afd.length
+
+            if (total < 0) {
+
+                total = afd.parcelFileDescriptor.statSize
+
+            }
             val raw = afd.createInputStream()          // 파일 안의 시작 위치 · 길이는 알아서 맞춰 준다
             val mime = ctx.contentResolver.getType(uri) ?: guessMime(u)
 

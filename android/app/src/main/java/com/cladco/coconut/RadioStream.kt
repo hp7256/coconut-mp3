@@ -218,8 +218,11 @@ object RadioStream {
     private fun pump(id: String, my: Int, out: QueueStream) {
 
         var playlist = resolve(id)
+
+        Log.w("라디오 주소 " + id + " → " + playlist.take(120))
         var lastSeq = -1L
         var fails = 0
+        var firstLog = true
 
         while (my == gen) {
 
@@ -300,7 +303,17 @@ object RadioStream {
 
                 }
 
-                out.put(toAdts(data))
+                val aac = toAdts(data)
+
+                // 첫 조각의 모양을 남겨 둔다 (문제 찾기용)
+                if (firstLog) {
+
+                    firstLog = false
+                    Log.w("라디오 첫 조각 " + data.size + " → AAC " + aac.size + " 바이트, 앞부분 " + aac.take(4).joinToString(" ") { "%02X".format(it) } + " (" + uri.substringAfterLast('/').take(40) + ")")
+
+                }
+
+                out.put(aac)
                 lastSeq = seq
                 wrote = true
 

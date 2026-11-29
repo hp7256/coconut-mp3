@@ -233,6 +233,21 @@ class Bridge(private val act: MainActivity) {
 
             }
 
+            // 화면에서 생긴 문제를 log.txt 에 남긴다
+            "log" -> {
+
+                Log.w("화면 : " + args.optString(0))
+                reply(id, null)
+
+            }
+
+            "showLog" -> {
+
+                showLog()
+                reply(id, null)
+
+            }
+
             // 재생 상태 → 알림창 · 잠금화면 (곡 이름, 재생/일시정지)
             "nowPlaying" -> {
 
@@ -302,6 +317,21 @@ class Bridge(private val act: MainActivity) {
             else -> reply(id, null)
 
         }
+
+    }
+
+
+    // 문제 기록 (마지막 40줄) 을 창으로 보인다 → 화면을 찍어서 보내면 원인을 찾을 수 있다
+    private fun showLog() {
+
+        val f = Log.file
+        val text = if (f != null && f.exists()) f.readLines().takeLast(40).joinToString("\n") else "기록이 없습니다"
+
+        AlertDialog.Builder(act)
+            .setTitle("문제 기록 (버전 " + BuildConfig.VERSION_NAME + ")")
+            .setMessage(text)
+            .setPositiveButton("닫기", null)
+            .show()
 
     }
 

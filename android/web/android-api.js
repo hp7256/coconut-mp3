@@ -129,6 +129,8 @@
         onYtUrl: on('yt:url'),
         radioStop: send('radioStop'),
         nowPlaying: send('nowPlaying'),
+        logWarn: send('log'),
+        pcmUrl: (u) => u.replace('/media?', '/pcm?').replace('/radio?', '/pcmradio?'),
         onMediaKey: on('media:key'),
         radioUrl: (src) => 'https://appassets.androidplatform.net/radio?id=' + encodeURIComponent(src) + '&t=' + Date.now(),
         radioCheck: ask('radioCheck'),
@@ -304,6 +306,7 @@
         }
 
         items.push({ icon: 'help', label: '도움말', act: () => fire('help:toggle', null) });
+        items.push({ icon: 'help', label: '문제 기록 보기', act: () => call('showLog') });
         items.push('line');
         items.push({ icon: 'down', label: '화면 내리기 (소리는 계속)', act: () => call('minimize') });
         items.push({ icon: 'power', label: '종료', danger: true, act: () => call('close') });

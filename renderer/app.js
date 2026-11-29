@@ -971,29 +971,73 @@
             // 안드로이드는 앱 안에서 방송 소리를 이어 붙여 준다 (api.radioUrl)
             const url = api.radioUrl ? api.radioUrl(st.src) : 'proxy://radio/?id=' + encodeURIComponent(st.src) + '&t=' + Date.now();
 
-            engine.play(url).then((ok) => {
-
-                if (radioSrc !== st.src) {
-
-                    return;
-
-                }
-
-                engine.setNoise(0);
-
-                if (!ok) {
-
-                    toast(st.name + ' 연결에 실패했습니다 (인터넷 연결 확인)', 5000);
-
-                }
-
-            });
+            radioPlay(url, st);
 
         } else {
 
             stopRadio();
             engine.resume();
             engine.setNoise(1);
+
+        }
+
+    }
+
+
+    // 라디오 재생: 15초 안에 소리가 안 나오면 실패로 본다
+    // 안드로이드는 실패하면 앱이 직접 소리를 풀어 주는 예비 방식으로 한 번 더
+    async function radioPlay(url, st) {
+
+        const wait = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
+
+        let ok = await Promise.race([engine.play(url), wait(15000)]);
+
+        if (radioSrc !== st.src) {
+
+            return;
+
+        }
+
+        if (!ok && api.pcmUrl) {
+
+            logWarn('라디오 재생 실패 ' + st.name + mediaError());
+            ok = await Promise.race([engine.play(api.pcmUrl(url)), wait(20000)]);
+
+            if (radioSrc !== st.src) {
+
+                return;
+
+            }
+
+        }
+
+        engine.setNoise(0);
+
+        if (!ok) {
+
+            logWarn('라디오 연결 실패 ' + st.name + mediaError());
+            toast(st.name + ' 연결에 실패했습니다 (인터넷 연결 확인)' + mediaError(), 5000);
+
+        }
+
+    }
+
+
+    // 재생기가 알려 준 실패 이유 (문제 찾기용)
+    function mediaError() {
+
+        const e = engine.el.error;
+
+        return e ? ' [' + e.code + (e.message ? ' ' + e.message : '') + ']' : '';
+
+    }
+
+
+    function logWarn(text) {
+
+        if (api.logWarn) {
+
+            api.logWarn(text);
 
         }
 
@@ -1338,6 +1382,26 @@
 
         }
 
+        // 휴대폰 화면이 이 소리(m4a 등 AAC)를 못 풀면, 앱이 직접 풀어서 한 번 더 (안드로이드)
+        if (!ok && t.type !== 'YT' && api.pcmUrl && url) {
+
+            logWarn('재생 실패 ' + t.name + mediaError());
+            ok = await engine.play(api.pcmUrl(url));
+
+            if (my !== playSeq) {
+
+                return;
+
+            }
+
+            if (!ok) {
+
+                logWarn('예비 재생도 실패 ' + t.name + mediaError());
+
+            }
+
+        }
+
         // 유튜브 주소를 직접 못 열면 예비 방식(yt-dlp → MP3 흐름)으로 한 번 더
         if (!ok && t.type === 'YT' && t.link) {
 
@@ -1356,7 +1420,7 @@
 
         if (!ok) {
 
-            toast(t.type === 'YT' ? '유튜브 소리를 열지 못했습니다. 잠시 후 다시 눌러 주세요' : '재생할 수 없는 파일입니다 (파일이 옮겨졌거나 지워졌는지 확인)', 6000);
+            toast((t.type === 'YT' ? '유튜브 소리를 열지 못했습니다. 잠시 후 다시 눌러 주세요' : '재생할 수 없는 파일입니다 (파일이 옮겨졌거나 지워졌는지 확인)') + mediaError(), 6000);
 
         }
 

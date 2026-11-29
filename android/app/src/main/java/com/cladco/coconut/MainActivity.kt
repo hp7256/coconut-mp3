@@ -107,6 +107,19 @@ class MainActivity : Activity() {
 
                 }
 
+                // 예비 재생 (휴대폰 화면이 AAC 를 못 풀 때 앱이 직접 풀어서)
+                if (url.path == "/pcm") {
+
+                    return Decoder.serveFile(this@MainActivity, url.getQueryParameter("u"), req.requestHeaders)
+
+                }
+
+                if (url.path == "/pcmradio") {
+
+                    return Decoder.serveRadio(url.getQueryParameter("id"))
+
+                }
+
                 if (url.path == "/stream") {
 
                     return YouTube.serve(url.getQueryParameter("u"), req.requestHeaders)
