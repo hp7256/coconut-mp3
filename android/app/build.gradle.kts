@@ -37,6 +37,7 @@ android {
 
     compileOptions {
 
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
 
@@ -65,5 +66,11 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.media:media:1.7.0")
+
+    // 유튜브 · 사운드클라우드 링크 → 소리 주소 (NewPipe 앱이 쓰는 것)
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.24.6")
+
+    // 옛 안드로이드(7 · 7.1)에서도 NewPipe 가 쓰는 자바 기능이 돌게
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.4")
 
 }

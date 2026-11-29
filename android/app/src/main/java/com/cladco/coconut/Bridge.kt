@@ -241,7 +241,31 @@ class Bridge(private val act: MainActivity) {
 
             }
 
-            "ytInfo", "ytList", "ytExtract" -> reply(id, notYet("유튜브는 다음 업데이트에서 됩니다"))
+            // 유튜브 · 사운드클라우드 (인터넷을 쓰므로 화면을 멈추지 않게 따로)
+            "ytInfo" -> {
+
+                val link = args.optString(0)
+
+                Thread { reply(id, YouTube.info(link)) }.start()
+
+            }
+
+            "ytList" -> {
+
+                val link = args.optString(0)
+
+                Thread { reply(id, YouTube.list(link)) }.start()
+
+            }
+
+            "ytExtract" -> {
+
+                val link = args.optString(0)
+                val title = args.optString(1)
+
+                Thread { reply(id, YouTube.extract(act, link, title) { pct -> emit("yt:progress", pct) }) }.start()
+
+            }
 
             "saveRecording" -> reply(id, notYet("녹음은 다음 업데이트에서 됩니다"))
 

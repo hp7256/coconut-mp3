@@ -2527,7 +2527,7 @@
 
             }
 
-            state.files.push({ name: en.title, type: 'YT', link: 'https://www.youtube.com/watch?v=' + en.id, url: '', len: en.duration });
+            state.files.push({ name: en.title, type: 'YT', link: en.link || 'https://www.youtube.com/watch?v=' + en.id, url: '', len: en.duration });
             added++;
 
             if (first < 0) {

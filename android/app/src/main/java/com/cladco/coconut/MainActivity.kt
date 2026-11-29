@@ -107,6 +107,12 @@ class MainActivity : Activity() {
 
                 }
 
+                if (url.path == "/stream") {
+
+                    return YouTube.serve(url.getQueryParameter("u"), req.requestHeaders)
+
+                }
+
                 if (url.path == "/cover") {
 
                     return LocalMedia.serveCover(this@MainActivity)
