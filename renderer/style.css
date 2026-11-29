@@ -268,3 +268,20 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
     to{transform:translateX(-50%)}
 
 }
+
+/* 스킨 그림에 그려진 모드 · FM/AM 버튼: 켜지면 테두리에 불 */
+.hs.mlit.on{box-shadow:0 0 0 3px #ffb547,0 0 16px 3px rgba(255,155,35,.75),inset 0 0 14px rgba(255,170,60,.45);border-radius:7px}
+
+/* 겹쳐 보이는 화면 (세로 스킨 2: 카세트 자리에 유튜브 링크 · 재생목록) */
+.layer{pointer-events:none}
+.layer>*{pointer-events:auto}
+.layer>.layer{pointer-events:none}
+.screenbg{border-radius:12px;background:linear-gradient(180deg,#1b1b1c,#0d0d0e);box-shadow:inset 0 0 0 2px #4a4a4c,inset 0 3px 10px rgba(0,0,0,.9),0 2px 6px rgba(0,0,0,.6)}
+.hs.ytb{display:flex;align-items:center;justify-content:center;gap:10px;color:#f2f2f2;font:600 19px 'Segoe UI',sans-serif;border-radius:9px;
+    background:linear-gradient(180deg,#3a3a3c,#19191a);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 1px #000,0 2px 4px rgba(0,0,0,.7)}
+.hs.ytb:active{filter:brightness(1.35)}
+
+/* 주파수 표시창 (FM 98.0 MHz) */
+.freqlcd{display:flex;align-items:baseline;justify-content:center;gap:18px;color:#ffe21a;pointer-events:none;
+    text-shadow:0 0 8px rgba(255,220,40,.55);font:600 26px 'Segoe UI',sans-serif;line-height:40px}
+.freqlcd .fv{font-size:38px;font-weight:700;min-width:96px;text-align:center}

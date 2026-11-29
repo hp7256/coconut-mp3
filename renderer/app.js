@@ -6,6 +6,7 @@
     const api = window.api;
     const engine = new window.AudioEngine();
     const stage = document.getElementById('stage');
+    let layer = null;               // 값이 있으면 mk() 가 여기에 붙인다 (세로 스킨 2 의 겹쳐 보이는 화면)
 
     const PRESETS = {
         '플랫': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -89,7 +90,7 @@
 
         }
 
-        (parent || stage).appendChild(e);
+        (parent || layer || stage).appendChild(e);
 
         return e;
 
@@ -659,7 +660,17 @@
     }
 
 
+    // 스킨마다 AM 숫자 자리가 다르면 skin.dial.amXs 로 준다
+    function amXs() {
+
+        return (skin && skin.dial && skin.dial.amXs) || AM_XS;
+
+    }
+
+
     function amToRawX(f) {
+
+        const AM_XS = amXs();
 
         for (let i = 0; i < AM_KH.length - 1; i++) {
 
@@ -679,6 +690,7 @@
     function xToAm(sx) {
 
         const x = dialUnX(sx);
+        const AM_XS = amXs();
 
         for (let i = 0; i < AM_XS.length - 1; i++) {
 
@@ -1573,7 +1585,10 @@
 
             if (skin.portrait) {
 
-                toast('세로 화면은 스킨이 하나입니다. 휴대폰을 눕히면 스킨 1 · 2 를 고를 수 있어요', 5000);
+                const ps = Object.keys(window.SKINS).filter((k) => window.SKINS[k].portrait);
+                const cur = ps.indexOf(skinName());
+
+                changeSkin(ps[(cur + 1) % ps.length]);
 
                 return;
 
@@ -2514,6 +2529,7 @@
 
             api.saveSettings({
                 skin: state.skin,
+                pskin: state.pskin,
                 band: state.band,
                 fm: state.fm,
                 am: state.am,
@@ -2627,14 +2643,18 @@
             key.style.setProperty('--bx', -kb[0] + 'px');
             key.style.setProperty('--by', -kb[1] + 'px');
 
-            // 눌리면 기호(▶ ■ ◀◀ 등)에 불이 들어온다
-            const g = document.createElement('img');
+            // 눌리면 기호(▶ ■ ◀◀ 등)에 불이 들어온다 (불빛 그림이 없는 스킨은 건너뛴다)
+            if (skin.keyGlow !== false) {
 
-            g.className = 'kglow';
-            g.src = skin.dir + 'glow-' + k + '.png';
-            g.alt = '';
-            g.draggable = false;
-            key.appendChild(g);
+                const g = document.createElement('img');
+
+                g.className = 'kglow';
+                g.src = skin.dir + 'glow-' + k + '.png';
+                g.alt = '';
+                g.draggable = false;
+                key.appendChild(g);
+
+            }
 
         }
 
@@ -2676,15 +2696,46 @@
 
         }
 
+        // 전원 버튼에 불이 켜진 채 그려진 스킨: 꺼졌을 때 회색 버튼 그림을 덮는다
+        if (skin.powerOff) {
+
+            ui.ledOff = img(skin.powerOff.img, skin.powerOff.box);
+            ui.ledOff.style.pointerEvents = 'none';
+
+        }
+
+        // 데크 버튼이 한 벌 더 그려진 스킨 (카세트 아래 ◀◀ ■ ▶ ❚❚ ▶▶)
+        if (skin.deckKeys) {
+
+            for (const k of Object.keys(skin.deckKeys)) {
+
+                hot(skin.deckKeys[k], keyNames[k], () => press(k)).classList.add('dkey');
+
+            }
+
+        }
+
         // 모드 버튼
         ui.modes = {};
 
         for (const m of skin.modes) {
 
-            const b = mk('button', 'mb' + (m.left ? ' left' : '') + (m.box[2] < 120 ? ' narrow' : ''), m.box);
+            let b;
 
-            b.type = 'button';
-            b.innerHTML = (m.icon ? icon(m.icon) : '') + '<span' + (m.small ? ' style="font:600 15px \'Bahnschrift SemiCondensed\',sans-serif"' : '') + '>' + m.label + '</span>';
+            if (skin.imageModes) {
+
+                // 스킨 그림에 버튼이 그려져 있으면 투명 단추만 얹고, 켜지면 테두리에 불
+                b = hot(m.box, m.label, null);
+                b.classList.add('mlit');
+
+            } else {
+
+                b = mk('button', 'mb' + (m.left ? ' left' : '') + (m.box[2] < 120 ? ' narrow' : ''), m.box);
+                b.type = 'button';
+                b.innerHTML = (m.icon ? icon(m.icon) : '') + '<span' + (m.small ? ' style="font:600 15px \'Bahnschrift SemiCondensed\',sans-serif"' : '') + '>' + m.label + '</span>';
+
+            }
+
             b.addEventListener('click', () => {
 
                 // 다른 모드에서 라디오를 누르면 FM 부터 켠다
@@ -2698,6 +2749,19 @@
 
             });
             ui.modes[m.id] = b;
+
+        }
+
+        // 그림에 그려진 메뉴(≡) · 설정(톱니) 버튼
+        if (skin.menuButton) {
+
+            hot(skin.menuButton, '메뉴', () => api.showMenu());
+
+        }
+
+        if (skin.eqButton) {
+
+            hot(skin.eqButton, '이퀄라이저', () => togglePanel('eq'));
 
         }
 
@@ -2720,10 +2784,21 @@
 
             for (const k of Object.keys(skin.bands)) {
 
-                const b = mk('button', 'mb band' + (skin.bands[k][2] < 60 ? ' small' : ''), skin.bands[k]);
+                let b;
 
-                b.type = 'button';
-                b.textContent = k;
+                if (skin.imageBands) {
+
+                    b = hot(skin.bands[k], k, null);
+                    b.classList.add('mlit');
+
+                } else {
+
+                    b = mk('button', 'mb band' + (skin.bands[k][2] < 60 ? ' small' : ''), skin.bands[k]);
+                    b.type = 'button';
+                    b.textContent = k;
+
+                }
+
                 b.addEventListener('click', () => {
 
                     state.band = k;
@@ -2733,6 +2808,30 @@
                 ui.bands[k] = b;
 
             }
+
+        }
+
+        ui.bands2 = {};
+
+        for (const k of Object.keys(skin.bands2 || {})) {
+
+            const b = hot(skin.bands2[k], k, () => {
+
+                state.band = k;
+                setMode('radio');
+
+            });
+
+            b.classList.add('mlit');
+            ui.bands2[k] = b;
+
+        }
+
+        // 주파수 표시창 (FM 98.0 MHz)
+        if (skin.freq) {
+
+            ui.freq = mk('div', 'freqlcd', skin.freq.box);
+            ui.freq.innerHTML = '<span class="fb"></span><span class="fv"></span><span class="fu"></span>';
 
         }
 
@@ -2755,7 +2854,9 @@
 
                 } else {
 
-                    state.am = Math.max(531, Math.min(1602, Math.round(xToAm(Math.max(dialX(479), Math.min(dialX(1228), px))) / 9) * 9));
+                    const xs = amXs();
+
+                    state.am = Math.max(531, Math.min(1602, Math.round(xToAm(Math.max(dialX(xs[0]), Math.min(dialX(xs[xs.length - 1]), px))) / 9) * 9));
 
                 }
 
@@ -2868,6 +2969,17 @@
 
         }
 
+        // 겹쳐 보이는 화면 (세로 스킨 2: 카세트 자리에 유튜브 링크 · 재생목록)
+        if (skin.screen) {
+
+            ui.screen = mk('div', 'layer hidden', [0, 0, skin.width, skin.height]);
+            mk('div', 'screenbg', skin.screen.box, ui.screen);
+            ui.screenYt = mk('div', 'layer', [0, 0, skin.width, skin.height], ui.screen);
+            ui.screenList = mk('div', 'layer', [0, 0, skin.width, skin.height], ui.screen);
+            layer = ui.screenYt;
+
+        }
+
         // 유튜브 바
         const y = skin.yt;
 
@@ -2910,17 +3022,36 @@
             showSite();
 
         });
-        hot(y.play, '링크 재생', playLink);
+        const ytPlay = hot(y.play, '링크 재생', playLink);
+
         showSite();
-        hot(y.extract, '음원 추출 (MP3)', extract);
-        hot(y.settings, '이퀄라이저', () => togglePanel('eq'));
+
+        const ytExt = hot(y.extract, '음원 추출 (MP3)', extract);
+
+        if (y.settings) {
+
+            hot(y.settings, '이퀄라이저', () => togglePanel('eq'));
+
+        }
+
+        // 그림에 버튼이 없는 스킨: 코드로 그린다
+        if (y.drawn) {
+
+            ytPlay.classList.add('ytb');
+            ytPlay.innerHTML = icon('play') + '<span>링크 재생</span>';
+            ytExt.classList.add('ytb');
+            ytExt.innerHTML = icon('down') + '<span>음원 추출 (MP3)</span>';
+
+        }
+
+        layer = null;
 
         // 표시창
         const L = skin.lcd;
 
         if (L.big) {
 
-            ui.bigTime = mk('span', 'lcd-text mono', [L.bigTime.x, L.bigTime.y]);
+            ui.bigTime = mk('span', 'lcd-text mono' + (L.bigTime.hide ? ' hidden' : ''), [L.bigTime.x, L.bigTime.y]);
             ui.bigTime.style.cssText += 'color:#ffb12e;font-size:' + L.bigTime.size + 'px;letter-spacing:2px;text-shadow:0 0 12px rgba(255,160,40,.7)';
             ui.title = mk('span', 'lcd-text', [L.title.x, L.title.y, L.title.w]);
             ui.title.style.cssText += 'color:#f2f2f2;font-size:' + L.title.size + 'px';
@@ -3070,8 +3201,21 @@
         // 테이프 릴
         ui.reels = (skin.reels || []).map((r) => img(r.img, [r.x, r.y, r.s, r.s], 'spin'));
 
+        // 겹쳐 보이는 화면은 테이프 릴보다 위에
+        if (ui.screen) {
+
+            stage.appendChild(ui.screen);
+
+        }
+
         // 재생목록
         const PL = skin.playlist;
+
+        if (ui.screen) {
+
+            layer = ui.screenList;
+
+        }
 
         ui.list = mk('div', 'list', PL.box);
         ui.list.style.setProperty('--row', PL.row + 'px');
@@ -3092,6 +3236,7 @@
         }
 
         ui.listDim = mk('div', 'dim', PL.dim);
+        layer = null;
 
         // 헤드폰 단자: 이어폰이 꽂히면 플러그가 꽂힌 모습 + 불빛
         if (skin.jack) {
@@ -3604,6 +3749,35 @@
 
         }
 
+        for (const b of Object.keys(ui.bands2)) {
+
+            ui.bands2[b].classList.toggle('on', on && state.mode === 'radio' && state.band === b);
+
+        }
+
+        if (ui.freq) {
+
+            const fm = state.band === 'FM';
+
+            ui.freq.children[0].textContent = on ? state.band : '';
+            ui.freq.children[1].textContent = on ? (fm ? state.fm.toFixed(1) : String(state.am)) : '';
+            ui.freq.children[2].textContent = on ? (fm ? 'MHz' : 'kHz') : '';
+
+        }
+
+        // 겹쳐 보이는 화면: 유튜브 · 라디오일 때만. 라디오는 링크 칸 없이 목록을 위로 올려 넓게
+        if (ui.screen) {
+
+            const S = skin.screen;
+            const show = S.modes.indexOf(state.mode) >= 0;
+
+            ui.screen.classList.toggle('hidden', !show);
+            ui.screenYt.classList.toggle('hidden', radio);
+            ui.screenList.style.transform = radio ? 'translateY(' + (-S.radioUp) + 'px)' : '';
+            ui.list.style.height = (skin.playlist.box[3] + (radio ? S.radioUp : 0)) + 'px';
+
+        }
+
         if (ui.powerLed) {
 
             ui.powerLed.classList.toggle('hidden', !on);
@@ -3854,9 +4028,19 @@
     // 안드로이드 세로 화면이면 세로 전용 스킨, 아니면 고른 스킨
     function skinName() {
 
-        if (api.portraitSkin && window.innerHeight > window.innerWidth && window.SKINS[api.portraitSkin]) {
+        if (api.portraitSkin && window.innerHeight > window.innerWidth) {
 
-            return api.portraitSkin;
+            if (state.pskin && window.SKINS[state.pskin] && window.SKINS[state.pskin].portrait) {
+
+                return state.pskin;
+
+            }
+
+            if (window.SKINS[api.portraitSkin]) {
+
+                return api.portraitSkin;
+
+            }
 
         }
 
@@ -3936,6 +4120,19 @@
 
         }
 
+        // 세로 스킨은 따로 기억한다 (가로 스킨 1 · 2 는 그대로)
+        if (window.SKINS[name].portrait) {
+
+            state.pskin = name;
+            state.bigList = false;
+            state.eqOpen = false;
+            build();
+            save();
+
+            return;
+
+        }
+
         state.skin = name;
         state.bigList = false;
         state.eqOpen = false;
@@ -3956,7 +4153,7 @@
 
         if (s) {
 
-            for (const k of ['skin', 'band', 'fm', 'am', 'repeat', 'shuffle', 'volume', 'eqOn', 'preset', 'current']) {
+            for (const k of ['skin', 'pskin', 'band', 'fm', 'am', 'repeat', 'shuffle', 'volume', 'eqOn', 'preset', 'current']) {
 
                 if (s[k] !== undefined) {
 

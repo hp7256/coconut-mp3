@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -709,13 +710,28 @@ class Bridge(private val act: MainActivity) {
 
         }
 
-        add((if (skin == "skin1") "● " else "○ ") + "스킨 1 · 라디오 붐박스") { emit("skin:change", "skin1") }
-        add((if (skin == "skin2") "● " else "○ ") + "스킨 2 · MP3 & YouTube") { emit("skin:change", "skin2") }
+        // 세로 화면이면 세로 스킨, 가로 화면이면 가로 스킨을 고른다
+        val portrait = act.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+        val pskin = settings.optString("pskin", "p1")
+
+        if (portrait) {
+
+            add((if (pskin == "p1") "● " else "○ ") + "세로 스킨 1 · 라디오 다이얼") { emit("skin:change", "p1") }
+            add((if (pskin == "p2") "● " else "○ ") + "세로 스킨 2 · 카세트 덱") { emit("skin:change", "p2") }
+
+        } else {
+
+            add((if (skin == "skin1") "● " else "○ ") + "스킨 1 · 라디오 붐박스") { emit("skin:change", "skin1") }
+            add((if (skin == "skin2") "● " else "○ ") + "스킨 2 · MP3 & YouTube") { emit("skin:change", "skin2") }
+
+        }
+
         add("재생목록 저장하기...") { emit("pl:menu", "save") }
         add("재생목록 불러오기...") { emit("pl:menu", "load") }
         add("도움말") { emit("help:toggle", null) }
 
-        if (skin == "skin2") {
+        // 앨범 사진 자리가 있는 스킨만
+        if ((!portrait && skin == "skin2") || (portrait && pskin == "p1")) {
 
             add("앨범 사진 바꾸기...") { emit("cover:menu", "pick") }
 

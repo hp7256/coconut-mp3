@@ -16,13 +16,16 @@ android/
         android-api.js      ← 안드로이드용 window.api + 터치를 마우스 신호로 바꾸기
         android.css         ← 안드로이드 전용 화면 조정
         skins-portrait.js   ← 세로 화면 스킨 좌표표
-        skins/skin2p/       ← 세로 화면 스킨 그림 (스킨 2 조각을 세로로 재배치)
-    tools/make-portrait-skin.py ← 세로 스킨 그림 만드는 도구 (python3 make-portrait-skin.py 스킨2.webp 결과.png)
+        skins/p1/           ← 세로 스킨 1 그림 (라디오 다이얼)
+        skins/p2/           ← 세로 스킨 2 그림 (카세트 덱)
+    tools/make-portrait1.py ← 세로 스킨 1 그림 정리 (python3 make-portrait1.py 원본.png 결과폴더)
+    tools/make-portrait2.py ← 세로 스킨 2 그림 정리 (python3 make-portrait2.py 원본.png 결과폴더)
 ```
 
 ## 화면 방향
 
-- 세로: 세로 전용 스킨 (스킨 2 조각 재배치, 큰 재생목록)
+- 세로: 세로 스킨 1 (라디오 다이얼) · 세로 스킨 2 (카세트 덱). 메뉴(≡)에서 바꾼다.
+  스킨 2 는 유튜브 · 라디오일 때 카세트 자리에 링크 칸과 목록이 겹쳐 보인다.
 - 가로: 스킨 1 · 2 (몸체 비율을 지키고 남는 양옆은 검게)
 - 휴대폰을 돌리면 소리가 끊기지 않고 스킨만 바뀝니다.
 

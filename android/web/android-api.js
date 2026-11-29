@@ -100,7 +100,7 @@
     window.api = {
         android: true,
         keepRatio: true,
-        portraitSkin: 'skin2p',
+        portraitSkin: 'p1',
         version: A ? A.version() : '',
         fileUrl: (p) => (A ? A.mediaUrl(p) : p),
         loadSettings: ask('loadSettings'),

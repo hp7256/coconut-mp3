@@ -1,79 +1,188 @@
 // 안드로이드 세로 화면 스킨
-// 스킨 2 사진 조각을 세로로 다시 배치한 그림 (android/tools/make-portrait-skin.py 로 만듦)
-// 좌표는 그 그림(1237 x 2600) 기준 [x, y, 너비, 높이]
+// 사용자가 준 세로 그림을 정리해서 쓴다 (android/tools/make-portrait1.py 등)
+// 좌표는 정리한 그림 기준 [x, y, 너비, 높이]
 
-window.SKINS.skin2p = {
-    name: '세로 스킨',
+// 세로 스킨 1: 라디오 다이얼 + LCD + 재생목록 + 튜닝 · 볼륨 노브
+window.SKINS.p1 = {
+    name: '세로 스킨 1 · 라디오 다이얼',
     portrait: true,
-    width: 1237,
-    height: 2600,
-    fill: [0, 0, 1237, 2600],
-    dir: 'skins/skin2p/',
-    version: { x: 298, y: 2055, w: 120, size: 20, left: true },
-    jack: { x: 1138, y: 2061, r: 16 },
+    width: 898,
+    height: 1580,
+    fill: [0, 0, 898, 1580],
+    dir: 'skins/p1/',
+    imageModes: true,                 // 모드 버튼 · FM/AM 은 그림에 그려진 것을 쓴다
+    imageBands: true,
+    keyGlow: false,                   // 키 불빛 그림(glow-*.png) 없음
+    version: { x: 379, y: 1534, w: 140, size: 14 },
+    jack: { x: 434, y: 1486, r: 18 },
+    menuButton: [36, 18, 67, 55],     // ≡ : 메뉴
+    eqButton: [806, 16, 67, 62],      // 톱니 : 이퀄라이저
     cones: [
-        { img: 'coneL.png', x: 272, y: 2182, s: 240 },
-        { img: 'coneR.png', x: 769, y: 2185, s: 240 }
+        { img: 'coneL.png', x: 66, y: 1286, s: 224 },
+        { img: 'coneR.png', x: 608, y: 1286, s: 224 }
     ],
-    // 재생 버튼줄: 유튜브 줄 아래 (1.2배)
     keys: {
-        rec: [67, 897, 116, 74],
-        play: [190, 897, 116, 74],
-        pause: [314, 897, 116, 74],
-        stop: [437, 897, 116, 74],
-        prev: [561, 897, 118, 74],
-        rew: [686, 897, 116, 74],
-        ff: [809, 897, 116, 74],
-        next: [933, 897, 116, 74],
-        eject: [1057, 897, 116, 74]
+        rec: [161, 98, 75, 55],
+        play: [241, 98, 77, 55],
+        pause: [323, 98, 75, 55],
+        stop: [403, 98, 77, 55],
+        rew: [485, 98, 75, 55],
+        ff: [565, 98, 77, 55],
+        prev: [646, 98, 76, 55],
+        next: [726, 98, 77, 55],
+        eject: [806, 98, 77, 55]
     },
-    power: [82, 47, 130, 43],
-    powerLedOff: [91, 58, 18],
-    // 모드 버튼: 볼륨 노브 왼쪽에 두 줄
+    power: [13, 98, 125, 55],
+    powerLedOff: [30, 106, 40],
     modes: [
-        // 1줄: MP3 · YouTube · 스킨 변경 / 2줄: 라디오 · FM · AM (라디오와 FM/AM 을 붙여서)
-        { id: 'mp3', label: 'MP3', icon: 'note', box: [62, 395, 270, 100], left: true },
-        { id: 'yt', label: 'YouTube', icon: 'yt', box: [344, 395, 270, 100], left: true },
-        { id: 'radio', label: '라디오', icon: 'radio', box: [62, 510, 270, 100], left: true },
-        { id: 'skin', label: '스킨 변경', box: [626, 395, 270, 100] }
+        { id: 'mp3', label: '내 음악 (MP3)', box: [18, 216, 173, 38] },
+        { id: 'yt', label: 'YouTube 재생', box: [18, 261, 173, 39] },
+        { id: 'extract', label: 'YouTube 음원추출', box: [18, 308, 173, 38] },
+        { id: 'radio', label: '라디오 (FM/AM)', box: [18, 356, 173, 39] },
+        { id: 'folder', label: '폴더', box: [18, 406, 173, 38] },
+        { id: 'list', label: '재생목록', box: [18, 454, 173, 40] }
     ],
     bands: {
-        FM: [344, 510, 130, 100],
-        AM: [484, 510, 130, 100]
+        FM: [235, 223, 115, 40],
+        AM: [236, 266, 113, 35]
     },
-    art: [79, 1022, 259, 252],
-    volumeKnob: { img: 'knob.png', x: 1000, y: 421, s: 148 },
+    dial: { box: [370, 192, 501, 116], fm0: 438, fmStep: 19.125, ox: 404, k: 0.4873 },
+    tuningKnob: { img: 'knobT.png', x: 198, y: 1059, s: 158 },
+    volumeKnob: { img: 'knobV.png', x: 549, y: 1059, s: 158 },
+    art: [40, 643, 318, 190],
     yt: {
-        input: [82, 770, 1003, 72],         // 넓고 높은 링크 칸 (손가락으로 누르기 쉽게)
-        clear: [1099, 770, 60, 72],
-        play: [451, 662, 213, 60],          // 링크 칸 위 줄 버튼 (1.5배)
-        extract: [688, 662, 292, 60],
-        settings: [1005, 662, 75, 60],
-        placeholder: 'https://www.youtube.com/watch?v='
+        input: [308, 528, 495, 32],
+        clear: [806, 526, 36, 36],
+        play: [158, 573, 196, 40],
+        extract: [426, 573, 297, 40],
+        settings: [783, 573, 65, 40],
+        placeholder: 'YouTube · 사운드클라우드 링크'
     },
     lcd: {
-        box: [130, 140, 980, 210],
+        box: [216, 333, 667, 167],
         big: true,
-        bigTime: { x: 606, y: 172, size: 54 },
-        title: { x: 607, y: 226, w: 380, h: 38, size: 32 },
-        artist: { x: 609, y: 268 },
-        album: { x: 609, y: 292 },
-        elapsed: { x: 316, y: 320 },
-        total: { x: 838, y: 320 },
-        progress: { x: 382, y: 328, w: 438, glow: true },
-        shuffle: [915, 310, 51, 36],
-        repeat: [978, 310, 50, 36],
-        list: [1040, 310, 52, 36]
+        bigTime: { x: 0, y: 0, size: 10, hide: true },
+        title: { x: 466, y: 368, w: 300, h: 32, size: 26 },
+        artist: { x: 480, y: 408 },
+        album: { x: 480, y: 431 },
+        elapsed: { x: 233, y: 466 },
+        total: { x: 625, y: 466 },
+        progress: { x: 298, y: 474, w: 300, glow: true },
+        shuffle: [693, 455, 55, 40],
+        repeat: [756, 455, 55, 40],
+        list: [819, 455, 55, 40]
     },
-    spectrum: { box: [150, 182, 426, 130], bars: 24, barW: 14, gap: 4 },
+    spectrum: { box: [226, 360, 240, 93], bars: 16, barW: 11, gap: 4 },
     playlist: {
-        box: [71, 1364, 1085, 626], row: 62, font: 30, dim: [65, 1318, 1109, 680], count: [171, 1327],
-        scroll: { track: [1158, 1370, 9, 622] }
+        box: [390, 680, 473, 150], row: 30, font: 17, dim: [378, 635, 497, 203], count: [500, 650]
     },
-    plButtons: { boxes: [[981, 1324, 35, 33], [1027, 1324, 37, 33], [1077, 1324, 37, 33], [1124, 1324, 38, 33]] },
+    plButtons: { boxes: [[700, 636, 48, 38], [761, 636, 47, 38], [-300, -300, 10, 10], [821, 636, 49, 38]] },
     vu: [
-        { box: [399, 1083, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubL.png', x: 128, y: 110, w: 88, h: 32 } },
-        { box: [785, 1083, 342, 140], pivot: [171, 140], len: 140, min: -51, max: 58, hub: { img: 'hubR.png', x: 128, y: 110, w: 88, h: 32 } }
+        { box: [40, 863, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubL.png', x: 150, y: 89, w: 92, h: 26 } },
+        { box: [469, 863, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubR.png', x: 150, y: 89, w: 92, h: 26 } }
     ],
-    panel: [65, 1318, 1109, 680]
+    panel: [30, 620, 838, 440]
+};
+
+
+// 세로 스킨 2: 카세트 덱 + 튜너 + 볼륨 노브
+// 그림에 유튜브 링크 칸 · 재생목록이 없으므로, 유튜브 · 라디오 때는 카세트 자리에 화면을 겹쳐 보인다
+window.SKINS.p2 = {
+    name: '세로 스킨 2 · 카세트 덱',
+    portrait: true,
+    width: 941,
+    height: 1612,
+    fill: [0, 0, 941, 1612],
+    dir: 'skins/p2/',
+    imageModes: true,
+    imageBands: true,
+    keyGlow: false,
+    version: { x: 400, y: 1578, w: 140, size: 14 },
+    menuButton: [36, 26, 74, 62],     // ≡ : 메뉴
+    eqButton: [822, 20, 82, 70],      // 톱니 : 이퀄라이저
+    cones: [
+        { img: 'coneL.png', x: 34, y: 1306, s: 256 },
+        { img: 'coneR.png', x: 650, y: 1306, s: 256 }
+    ],
+    keys: {
+        rec: [150, 139, 85, 73],
+        play: [239, 139, 87, 73],
+        pause: [329, 139, 88, 73],
+        stop: [419, 139, 87, 73],
+        prev: [510, 139, 83, 73],
+        rew: [596, 139, 74, 73],
+        ff: [673, 139, 73, 73],
+        next: [750, 139, 75, 73],
+        eject: [828, 139, 80, 73]
+    },
+    deckKeys: {
+        rew: [75, 892, 90, 44],
+        stop: [174, 892, 91, 44],
+        play: [274, 892, 91, 44],
+        pause: [375, 892, 90, 44],
+        ff: [473, 892, 91, 44]
+    },
+    power: [30, 132, 108, 86],
+    powerOff: { img: 'powerOff.png', box: [26, 126, 116, 104] },
+    modes: [
+        { id: 'mp3', label: '내 음악 (MP3)', box: [37, 261, 158, 56] },
+        { id: 'yt', label: 'YouTube 재생', box: [208, 261, 185, 56] },
+        { id: 'radio', label: '라디오 (FM/AM)', box: [402, 261, 160, 56] },
+        { id: 'folder', label: '폴더', box: [570, 261, 172, 56] },
+        { id: 'list', label: '재생목록', box: [750, 261, 167, 56] }
+    ],
+    bands: {
+        FM: [52, 1026, 126, 39],
+        AM: [52, 1066, 126, 38]
+    },
+    bands2: {
+        FM: [650, 1167, 100, 53],
+        AM: [756, 1167, 96, 53]
+    },
+    dial: {
+        box: [205, 989, 695, 116], fm0: 303.5, fmStep: 26.675,
+        amXs: [310.5, 371.5, 437.5, 497.5, 560, 627.5, 695.5, 761.5, 828]
+    },
+    freq: { box: [370, 1143, 235, 40] },
+    tuneDown: [377, 1200, 81, 42],
+    tuneUp: [517, 1200, 86, 42],
+    tuningKnob: { img: 'knobT.png', x: 208, y: 1137, s: 104 },
+    volumeKnob: { img: 'knobV.png', x: 370, y: 1324, s: 200 },
+    reels: [
+        { img: 'reelL.png', x: 174, y: 719, s: 86 },
+        { img: 'reelR.png', x: 375, y: 719, s: 86 }
+    ],
+    screen: { box: [26, 592, 574, 356], modes: ['yt', 'radio'], radioUp: 108 },
+    yt: {
+        input: [44, 606, 488, 46],
+        clear: [536, 606, 46, 46],
+        play: [44, 660, 200, 46],
+        extract: [252, 660, 330, 46],
+        drawn: true,
+        placeholder: 'YouTube · 사운드클라우드 링크'
+    },
+    lcd: {
+        box: [25, 342, 895, 224],
+        big: true,
+        bigTime: { x: 0, y: 0, size: 10, hide: true },
+        title: { x: 395, y: 388, w: 380, h: 34, size: 27 },
+        artist: { x: 397, y: 430 },
+        album: { x: 397, y: 457 },
+        elapsed: { x: 42, y: 519 },
+        total: { x: 606, y: 519 },
+        progress: { x: 136, y: 526, w: 450, glow: true },
+        shuffle: [688, 507, 64, 46],
+        repeat: [764, 507, 64, 46],
+        list: [838, 507, 64, 46]
+    },
+    spectrum: { box: [46, 384, 312, 112], bars: 16, barW: 15, gap: 4 },
+    playlist: {
+        box: [40, 756, 546, 184], row: 31, font: 18, dim: [26, 592, 574, 356], count: [54, 722]
+    },
+    plButtons: { boxes: [[442, 714, 44, 36], [492, 714, 44, 36], [-300, -300, 10, 10], [542, 714, 44, 36]] },
+    vu: [
+        { box: [622, 612, 283, 132], pivot: [145, 133], len: 100, min: -48, max: 54, hub: { img: 'hubL.png', x: 108, y: 111, w: 80, h: 19 } },
+        { box: [623, 777, 283, 132], pivot: [145, 133], len: 100, min: -48, max: 54, hub: { img: 'hubR.png', x: 108, y: 111, w: 80, h: 19 } }
+    ],
+    panel: [26, 592, 889, 356]
 };

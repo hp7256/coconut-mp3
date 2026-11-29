@@ -14,7 +14,5 @@ input,textarea{-webkit-user-select:text;user-select:text}
 /* PC 창 버튼 중 최대화는 필요 없음 (최소화 = 화면 내리기, ✕ = 종료 는 그대로) */
 body.android .winbtn[aria-label="최대화"]{display:none !important}
 
-/* 세로 스킨: 그림이 작게 보이므로 글자를 키운다 */
-body.portrait .mb{font-size:36px;gap:14px}
-body.portrait .mb.band{font-size:38px}
-body.portrait input.yt{font-size:38px;padding-left:12px}
+/* 세로 스킨: 링크 칸 글자를 키운다 */
+body.portrait input.yt{font-size:18px}
