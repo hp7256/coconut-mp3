@@ -72,13 +72,12 @@ rim = crop(0, 905, 1562, 1007)
 rim = hstretch(rim, 300, 1260, W)
 can.alpha_composite(rim, (0, H - rim.size[1]))
 
-# 4. 위 막대: 전원 + 키 9개 + 오른쪽 끝
+# 4. 위 막대: 전원 + (빈 검은 막대) + 로고 · 오른쪽 끝  (재생 버튼줄은 유튜브 줄 아래로)
 top = Image.new('RGBA', (W, 118))
 top.paste(crop(0, 0, 240, 118), (0, 0))
-top.paste(crop(240, 0, 1170, 118), (240, 0))
-top.paste(crop(1495, 0, 1562, 118), (1170, 0))
+top.paste(crop(1171, 0, 1179, 118).resize((W - 240 - 391, 118)), (240, 0))
+top.paste(crop(1171, 0, 1562, 118), (W - 391, 0))
 can.alpha_composite(top, (0, 0))
-P['keysDx'] = 0
 
 # 5. LCD
 lcd = feather(crop(268, 118, 1292, 362), 8)
@@ -129,9 +128,17 @@ y2 = 770
 can.alpha_composite(feather(r2, 4), (x2, y2))
 P['ytRow2'] = (x2, y2)
 
+# 7-2. 재생 버튼줄 (키 9개, 1.2배)
+keys = crop(236, 20, 1172, 112)
+KS = 1.2
+keys = keys.resize((int(keys.size[0] * KS), int(keys.size[1] * KS)), Image.LANCZOS)
+kx, ky = (W - keys.size[0]) // 2, 880
+can.alpha_composite(feather(keys, 4), (kx, ky))
+P['keys'] = (kx, ky, KS)
+
 # 8. 앨범 사진 + VU 두 개
 art = feather(crop(392, 436, 664, 716), 8)
-ax, ay = E + 18, 890
+ax, ay = E + 18, 1010
 can.alpha_composite(art, (ax, ay))
 P['art'] = (ax - 392, ay - 436)
 
@@ -144,10 +151,10 @@ P['vu'] = (vux - 396, vuy - 720)
 # 9. 큰 재생목록 (원래 칸을 9조각으로 늘림)
 pl = crop(688, 438, 1168, 712)
 pw = W - 2 * E - 30
-plh = 910
+plh = 790
 pl = hstretch(pl, 120, 270, pw)
 pl = vstretch(pl, 70, 240, plh)
-px, py = E + 15, 1190
+px, py = E + 15, 1310
 can.alpha_composite(feather(pl, 5), (px, py))
 P['pl'] = (px, py, pw, plh)
 
