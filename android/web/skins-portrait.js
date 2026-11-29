@@ -32,14 +32,14 @@ window.SKINS.skin2p = {
     // 모드 버튼: 볼륨 노브 왼쪽에 두 줄
     modes: [
         // 1줄: MP3 · YouTube · 스킨 변경 / 2줄: 라디오 · FM · AM (라디오와 FM/AM 을 붙여서)
-        { id: 'mp3', label: 'MP3', icon: 'note', box: [62, 405, 270, 56], left: true },
-        { id: 'yt', label: 'YouTube', icon: 'yt', box: [344, 405, 270, 56], left: true },
-        { id: 'radio', label: '라디오', icon: 'radio', box: [62, 475, 270, 56], left: true },
-        { id: 'skin', label: '스킨 변경', box: [626, 405, 270, 56] }
+        { id: 'mp3', label: 'MP3', icon: 'note', box: [62, 395, 270, 100], left: true },
+        { id: 'yt', label: 'YouTube', icon: 'yt', box: [344, 395, 270, 100], left: true },
+        { id: 'radio', label: '라디오', icon: 'radio', box: [62, 510, 270, 100], left: true },
+        { id: 'skin', label: '스킨 변경', box: [626, 395, 270, 100] }
     ],
     bands: {
-        FM: [344, 475, 130, 56],
-        AM: [484, 475, 130, 56]
+        FM: [344, 510, 130, 100],
+        AM: [484, 510, 130, 100]
     },
     art: [79, 1022, 259, 252],
     volumeKnob: { img: 'knob.png', x: 1000, y: 421, s: 148 },
