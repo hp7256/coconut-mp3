@@ -92,7 +92,7 @@ can.alpha_composite(vol, (vx, vy))
 P['vol'] = (vx - 1278, vy - 112)
 
 # 7. 유튜브 막대 → 두 줄로 크게 (손가락으로 누르기 쉽게)
-#    1줄: 넓고 높은 링크 칸 / 2줄: 유튜브 로고 + 링크 재생 · 음원 추출 · 설정 (1.5배)
+#    위 줄: 유튜브 로고 + 링크 재생 · 음원 추출 · 설정 (1.5배) / 아래 줄: 넓고 높은 링크 칸
 ybar = crop(262, 360, 1380, 424)
 bh = ybar.size[1]
 rw = W - 2 * E - 20
@@ -114,7 +114,7 @@ row1.alpha_composite(field, (16, 18))
 xbtn = ybar.crop((641, 19, 669, 45)).resize((56, 52), Image.LANCZOS)
 row1.alpha_composite(xbtn, (rw - 16 - 70, 34))
 
-y1 = 640
+y1 = 746
 can.alpha_composite(feather(row1, 4), (E + 10, y1))
 P['ytInput'] = (E + 10 + 16 + 14, y1 + 24, rw - 32 - 14 - 84, 72)
 P['ytClear'] = (E + 10 + rw - 16 - 70, y1 + 24, 60, 72)
@@ -124,7 +124,7 @@ r2.paste(ybar.crop((0, 0, 185, bh)), (0, 0))
 r2.paste(ybar.crop((690, 0, 1118, bh)), (185, 0))
 r2 = r2.resize((int(r2.size[0] * 1.5), int(bh * 1.5)), Image.LANCZOS)
 x2 = (W - r2.size[0]) // 2
-y2 = 770
+y2 = 640
 can.alpha_composite(feather(r2, 4), (x2, y2))
 P['ytRow2'] = (x2, y2)
 
