@@ -27,9 +27,6 @@ jobs:
 
             - uses: gradle/actions/setup-gradle@v4
 
-            - name: NewPipe Extractor 최신판 확인 (참고용)
-              run: curl -s https://api.github.com/repos/TeamNewPipe/NewPipeExtractor/releases?per_page=3 | grep '"tag_name"' || true
-
             - name: 안드로이드 앱 컴파일
               working-directory: android
               run: ./gradlew assembleDebug --no-daemon --stacktrace
