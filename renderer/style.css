@@ -268,3 +268,11 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
     to{transform:translateX(-50%)}
 
 }
+
+
+/* 튜닝 노브 없는 스킨: 라디오일 때 큰 주파수 숫자 위에서 휠 · 끌기로 맞추기 */
+.tunezone{display:none;cursor:ew-resize;-webkit-app-region:no-drag;border-radius:6px}
+
+.tunezone.on{display:block}
+
+.tunezone.on:hover{box-shadow:inset 0 0 0 1px rgba(255,177,46,.35)}

@@ -3074,6 +3074,69 @@
 
             ui.bigTime = mk('span', 'lcd-text mono', [L.bigTime.x, L.bigTime.y]);
             ui.bigTime.style.cssText += 'color:#ffb12e;font-size:' + L.bigTime.size + 'px;letter-spacing:2px;text-shadow:0 0 12px rgba(255,160,40,.7)';
+
+            // 라디오일 때: 큰 주파수 숫자 위에서 휠 · 끌기로 주파수 맞추기 (튜닝 노브가 없는 스킨)
+            if (!skin.tuningKnob) {
+
+                const tz = mk('div', 'tunezone', [L.bigTime.x - 10, L.bigTime.y - 4, 320, L.bigTime.size + 14]);
+                let dragX = null;
+                let dragAcc = 0;
+
+                ui.tuneZone = tz;
+                tz.title = '주파수 맞추기: 휠을 굴리거나 좌우로 끌기';
+
+                tz.addEventListener('wheel', (e) => {
+
+                    e.preventDefault();
+                    tune(e.deltaY < 0 ? 1 : -1);
+
+                }, { passive: false });
+
+                tz.addEventListener('pointerdown', (e) => {
+
+                    dragX = e.clientX;
+                    dragAcc = 0;
+                    tz.setPointerCapture(e.pointerId);
+
+                });
+
+                tz.addEventListener('pointermove', (e) => {
+
+                    if (dragX === null) {
+
+                        return;
+
+                    }
+
+                    dragAcc += e.clientX - dragX;
+                    dragX = e.clientX;
+
+                    while (dragAcc >= 10) {
+
+                        dragAcc -= 10;
+                        tune(1);
+
+                    }
+
+                    while (dragAcc <= -10) {
+
+                        dragAcc += 10;
+                        tune(-1);
+
+                    }
+
+                });
+
+                const end = () => {
+
+                    dragX = null;
+
+                };
+
+                tz.addEventListener('pointerup', end);
+                tz.addEventListener('pointercancel', end);
+
+            }
             ui.title = mk('span', 'lcd-text', [L.title.x, L.title.y, L.title.w]);
             ui.title.style.cssText += 'color:#f2f2f2;font-size:' + L.title.size + 'px';
             ui.artist = mk('span', 'lcd-text', [L.artist.x, L.artist.y, 380]);
@@ -3969,6 +4032,12 @@
             } else if (ui.time) {
 
                 ui.time.textContent = on ? fmt(pos) + ' / ' + fmt(dur) : '';
+
+            }
+
+            if (ui.tuneZone) {
+
+                ui.tuneZone.classList.toggle('on', on && state.mode === 'radio');
 
             }
 
