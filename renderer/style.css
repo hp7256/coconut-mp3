@@ -67,6 +67,8 @@ a:hover{color:#ffd28a}
 .row.alt{background:rgba(255,255,255,.045)}
 .row.sel{background:linear-gradient(180deg,rgba(229,160,51,.95),rgba(170,100,18,.95));color:#fff;border-radius:3px;
     box-shadow:0 0 0 1px #f0b14a,0 0 10px rgba(255,160,40,.35);text-shadow:0 1px 1px rgba(0,0,0,.45)}
+.row .nm{flex-grow:1;flex-basis:0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+
 .r30 .row{height:30px;font-size:15px}
 .r37 .row{height:37px;font-size:17px}
 .r36 .row{height:36px;font-size:17px}

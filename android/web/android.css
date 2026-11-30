@@ -62,3 +62,8 @@ body.portrait .biglist .pbtn svg{transform:scale(2)}
 body.portrait .biglist .bighead > span:first-child{font-size:30px !important;line-height:1.1}
 
 body.portrait .biglist .bighead > span:nth-child(2){font-size:22px !important;align-self:flex-end;padding-bottom:4px}
+
+/* 세로 화면: 곡 제목이 길면 두 줄로 (줄 높이는 그만큼 늘어난다) */
+body.portrait .row{height:auto !important;padding-top:6px;padding-bottom:6px}
+
+body.portrait .row .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
