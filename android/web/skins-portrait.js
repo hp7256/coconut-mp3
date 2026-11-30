@@ -2,9 +2,9 @@
 // 사용자가 준 세로 그림을 정리해서 쓴다 (android/tools/make-portrait1.py 등)
 // 좌표는 정리한 그림 기준 [x, y, 너비, 높이]
 
-// 세로 스킨 1: 라디오 다이얼 + LCD + 재생목록 + 튜닝 · 볼륨 노브
+// 세로 스킨 1: LP 플레이어 (라디오 다이얼 + LCD + 턴테이블) + 튜닝 · 볼륨 노브
 window.SKINS.p1 = {
-    name: '세로 스킨 1 · 라디오 다이얼',
+    name: '세로 스킨 1 · LP 플레이어',
     portrait: true,
     width: 898,
     height: 1660,

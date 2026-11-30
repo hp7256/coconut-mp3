@@ -283,7 +283,7 @@
 
         if (portrait) {
 
-            items.push({ icon: 'skin', label: '세로 스킨 1 · 라디오 다이얼', on: pskin === 'p1', act: () => fire('skin:change', 'p1') });
+            items.push({ icon: 'skin', label: '세로 스킨 1 · LP 플레이어', on: pskin === 'p1', act: () => fire('skin:change', 'p1') });
             items.push({ icon: 'skin', label: '세로 스킨 2 · 카세트 덱', on: pskin === 'p2', act: () => fire('skin:change', 'p2') });
 
         } else {
