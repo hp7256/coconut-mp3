@@ -1,7 +1,7 @@
 {
     "name": "clad-boombox-player",
     "productName": "cocoNut MP3",
-    "version": "0.4.9",
+    "version": "0.5.0",
     "description": "레트로 붐박스 스킨 MP3 · 라디오 · 유튜브 플레이어",
     "main": "main.js",
     "author": "cocoNut MP3",
