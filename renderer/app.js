@@ -1330,9 +1330,16 @@
 
             }
 
-            toast('유튜브 연결 중...', 20000);
+            // 미리 받아 둔 정보가 없을 때만 "연결 중" 을 보여 준다
+            const ready = ytInfoCache.has(t.link) && Date.now() - ytInfoCache.get(t.link).at < YT_INFO_KEEP;
 
-            const info = await api.ytInfo(t.link);
+            if (!ready) {
+
+                toast('유튜브 연결 중...', 20000);
+
+            }
+
+            const info = await getYtInfo(t.link);
 
             // 기다리는 동안 다른 곡을 눌렀으면 이 결과는 버린다 (제목만 채움)
             if (info.ok && t.pending) {
@@ -1418,6 +1425,12 @@
 
         state.deck = ok ? 'play' : 'stop';
 
+        if (ok) {
+
+            prefetchAround(my);
+
+        }
+
         if (!ok) {
 
             toast((t.type === 'YT' ? '유튜브 소리를 열지 못했습니다. 잠시 후 다시 눌러 주세요' : '재생할 수 없는 파일입니다 (파일이 옮겨졌거나 지워졌는지 확인)') + mediaError(), 6000);
@@ -1426,6 +1439,128 @@
 
         update();
         save();
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 유튜브 곡 정보 미리 받기
+    // 곡이 재생되면 다음 곡 · 이전 곡의 정보를 미리 받아 두어
+    // 이전 곡 · 다음 곡을 누르면 "유튜브 연결 중" 없이 바로 나오게 한다
+    // -----------------------------------------------------------
+
+    const ytInfoCache = new Map();
+    const YT_INFO_KEEP = 90 * 60 * 1000;   // 유튜브 소리 주소는 몇 시간 뒤 막히므로 90분만 쓴다
+    let shuffleNext = null;               // 섞어 듣기에서 다음에 틀 곡 (미리 정해 두고 미리 받는다)
+
+
+    function getYtInfo(link) {
+
+        const c = ytInfoCache.get(link);
+
+        if (c && Date.now() - c.at < YT_INFO_KEEP) {
+
+            return c.p;
+
+        }
+
+        const p = api.ytInfo(link).then((info) => {
+
+            if (!info.ok) {
+
+                ytInfoCache.delete(link);
+
+            }
+
+            return info;
+
+        });
+
+        ytInfoCache.set(link, { p: p, at: Date.now() });
+
+        return p;
+
+    }
+
+
+    // 섞어 듣기: 미리 정해 둔 곡이 있으면 그 곡, 없으면 새로 고른다
+    function shufflePick() {
+
+        const n = state.files.length;
+        let i = shuffleNext && state.files.indexOf(shuffleNext) >= 0 ? state.files.indexOf(shuffleNext) : -1;
+
+        shuffleNext = null;
+
+        if (i < 0 || i === state.current) {
+
+            i = state.current;
+
+            while (i === state.current) {
+
+                i = Math.floor(Math.random() * n);
+
+            }
+
+        }
+
+        return i;
+
+    }
+
+
+    function prefetchAround(my) {
+
+        // 재생이 자리 잡은 뒤에 (지금 곡 소리를 받는 데 방해되지 않게)
+        setTimeout(() => {
+
+            if (my !== playSeq || state.mode === 'radio') {
+
+                return;
+
+            }
+
+            const n = state.files.length;
+
+            if (n < 2) {
+
+                return;
+
+            }
+
+            const list = [];
+
+            if (state.shuffle) {
+
+                let k = state.current;
+
+                while (k === state.current) {
+
+                    k = Math.floor(Math.random() * n);
+
+                }
+
+                shuffleNext = state.files[k];
+                list.push(shuffleNext);
+
+            } else {
+
+                list.push(state.files[(state.current + 1) % n]);
+
+            }
+
+            list.push(state.files[(state.current - 1 + n) % n]);
+
+            for (const t of list) {
+
+                if (t && t.type === 'YT' && t.link && !t.pending) {
+
+                    getYtInfo(t.link);
+
+                }
+
+            }
+
+        }, 1500);
 
     }
 
@@ -1440,15 +1575,7 @@
 
         if (state.shuffle && state.files.length > 1) {
 
-            let n = state.current;
-
-            while (n === state.current) {
-
-                n = Math.floor(Math.random() * state.files.length);
-
-            }
-
-            return n;
+            return shufflePick();
 
         }
 
@@ -1491,13 +1618,7 @@
 
         if (dir > 0 && state.shuffle && n > 1) {
 
-            i = state.current;
-
-            while (i === state.current) {
-
-                i = Math.floor(Math.random() * n);
-
-            }
+            i = shufflePick();
 
         }
 
