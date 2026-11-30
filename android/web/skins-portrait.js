@@ -51,7 +51,6 @@ window.SKINS.p1 = {
     volumeKnob: { img: 'knobV.png', x: 571, y: 1187, s: 119 },
     art: [40, 673, 318, 320],
     artImg: 'art.webp',               // 앨범 칸 기본 사진 (사진을 넣으면 그 사진이 덮는다)
-    artButton: true,                  // 오른쪽 위 사진기 버튼으로 사진 바꾸기
     yt: {
         input: [236, 533, 398, 100],      // 링크 칸(두 줄) 끝에 ✕ · 붙여넣기 · 링크 재생을 차례로 붙인다 (joined)
         lines: 2,
