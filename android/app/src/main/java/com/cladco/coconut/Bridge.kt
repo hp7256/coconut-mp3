@@ -826,7 +826,7 @@ class Bridge(private val act: MainActivity) {
 
         if (portrait) {
 
-            add((if (pskin == "p2") "● " else "○ ") + "세로 스킨 1 · 카세트 덱") { emit("skin:change", "p2") }
+            add((if (pskin == "p2") "● " else "○ ") + "세로 스킨 1 · 카세트 데크") { emit("skin:change", "p2") }
             add((if (pskin == "p1") "● " else "○ ") + "세로 스킨 2 · LP 플레이어") { emit("skin:change", "p1") }
 
         } else {

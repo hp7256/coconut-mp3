@@ -100,7 +100,7 @@
     window.api = {
         android: true,
         keepRatio: true,
-        portraitSkin: 'p2',                // 기본 세로 스킨: 카세트 덱
+        portraitSkin: 'p2',                // 기본 세로 스킨: 카세트 데크
         version: A ? A.version() : '',
         fileUrl: (p) => (A ? A.mediaUrl(p) : p),
         loadSettings: ask('loadSettings'),
@@ -283,8 +283,8 @@
 
         if (portrait) {
 
-            // 스킨 1 = 카세트 덱 (기본, 그림 p2), 스킨 2 = LP 플레이어 (그림 p1)
-            items.push({ icon: 'skin', label: '세로 스킨 1 · 카세트 덱', on: pskin === 'p2', act: () => fire('skin:change', 'p2') });
+            // 스킨 1 = 카세트 데크 (기본, 그림 p2), 스킨 2 = LP 플레이어 (그림 p1)
+            items.push({ icon: 'skin', label: '세로 스킨 1 · 카세트 데크', on: pskin === 'p2', act: () => fire('skin:change', 'p2') });
             items.push({ icon: 'skin', label: '세로 스킨 2 · LP 플레이어', on: pskin === 'p1', act: () => fire('skin:change', 'p1') });
 
         } else {
