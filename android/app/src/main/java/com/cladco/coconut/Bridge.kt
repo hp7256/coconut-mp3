@@ -822,12 +822,12 @@ class Bridge(private val act: MainActivity) {
 
         // 세로 화면이면 세로 스킨, 가로 화면이면 가로 스킨을 고른다
         val portrait = act.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-        val pskin = settings.optString("pskin", "p1")
+        val pskin = settings.optString("pskin", "p2")
 
         if (portrait) {
 
-            add((if (pskin == "p1") "● " else "○ ") + "세로 스킨 1 · 라디오 다이얼") { emit("skin:change", "p1") }
-            add((if (pskin == "p2") "● " else "○ ") + "세로 스킨 2 · 카세트 덱") { emit("skin:change", "p2") }
+            add((if (pskin == "p2") "● " else "○ ") + "세로 스킨 1 · 카세트 덱") { emit("skin:change", "p2") }
+            add((if (pskin == "p1") "● " else "○ ") + "세로 스킨 2 · LP 플레이어") { emit("skin:change", "p1") }
 
         } else {
 

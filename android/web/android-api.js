@@ -100,7 +100,7 @@
     window.api = {
         android: true,
         keepRatio: true,
-        portraitSkin: 'p1',
+        portraitSkin: 'p2',                // 기본 세로 스킨: 카세트 덱
         version: A ? A.version() : '',
         fileUrl: (p) => (A ? A.mediaUrl(p) : p),
         loadSettings: ask('loadSettings'),
@@ -278,13 +278,14 @@
         const cover = await call('coverGet');
         const portrait = window.innerHeight > window.innerWidth;
         const skin = st.skin || 'skin1';
-        const pskin = st.pskin || 'p1';
+        const pskin = st.pskin || 'p2';
         const items = [];
 
         if (portrait) {
 
-            items.push({ icon: 'skin', label: '세로 스킨 1 · LP 플레이어', on: pskin === 'p1', act: () => fire('skin:change', 'p1') });
-            items.push({ icon: 'skin', label: '세로 스킨 2 · 카세트 덱', on: pskin === 'p2', act: () => fire('skin:change', 'p2') });
+            // 스킨 1 = 카세트 덱 (기본, 그림 p2), 스킨 2 = LP 플레이어 (그림 p1)
+            items.push({ icon: 'skin', label: '세로 스킨 1 · 카세트 덱', on: pskin === 'p2', act: () => fire('skin:change', 'p2') });
+            items.push({ icon: 'skin', label: '세로 스킨 2 · LP 플레이어', on: pskin === 'p1', act: () => fire('skin:change', 'p1') });
 
         } else {
 

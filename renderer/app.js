@@ -3205,6 +3205,7 @@
             api.saveSettings({
                 skin: state.skin,
                 pskin: state.pskin,
+                pskinV: 2,
                 band: state.band,
                 fm: state.fm,
                 am: state.am,
@@ -5103,6 +5104,13 @@
                     state[k] = s[k];
 
                 }
+
+            }
+
+            // 세로 스킨 순서를 바꾼 뒤(카세트 덱이 기본) 처음 켤 때는 예전 선택을 버리고 기본 스킨으로
+            if (s.pskinV !== 2) {
+
+                state.pskin = api.portraitSkin;
 
             }
 
