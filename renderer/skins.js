@@ -68,8 +68,9 @@ window.SKINS = {
         },
         spectrum: { box: [447, 452, 110, 30], bars: 9, barW: 10, gap: 2, small: true },
         reels: [
-            { img: 'reel.png', x: 524, y: 617, s: 44 },
-            { img: 'reel.png', x: 663, y: 617, s: 44 }
+            // 릴 중심은 스킨 그림의 톱니 6개로 잰 자리 (550.3, 637.0) · (686.2, 636.9)
+            { img: 'reel.png', x: 532.3, y: 619.0, s: 36 },
+            { img: 'reel.png', x: 668.2, y: 618.9, s: 36 }
         ],
         playlist: {
             box: [825, 573, 328, 118], row: 30, font: 15, dim: [820, 566, 362, 130],
