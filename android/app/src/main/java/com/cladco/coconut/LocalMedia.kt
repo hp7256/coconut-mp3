@@ -33,6 +33,7 @@ object LocalMedia {
         }
 
         val uri = Uri.parse(u)
+        val t0 = System.currentTimeMillis()
 
         try {
 
@@ -104,6 +105,15 @@ object LocalMedia {
             }
 
             skipFully(raw, start)
+
+            // 파일 여는 데 오래 걸리면 기록 (다음 곡이 늦게 나올 때 원인 찾기)
+            val ms = System.currentTimeMillis() - t0
+
+            if (ms > 300) {
+
+                Log.w("파일 열기 느림 " + ms + "ms 범위 " + start + "-" + end + "/" + total)
+
+            }
 
             val len = end - start + 1
 

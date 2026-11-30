@@ -1306,6 +1306,7 @@
         }
 
         let url = t.url;
+        const t0 = Date.now();          // 곡을 여는 데 걸린 시간 (느릴 때 log.txt 에 남긴다)
 
         if (t.type === 'YT') {
 
@@ -1469,6 +1470,12 @@
                 toast('', 1);
 
             }
+
+        }
+
+        if (t.type !== 'YT' && Date.now() - t0 > 1500) {
+
+            logWarn('곡 열기 느림 ' + (Date.now() - t0) + 'ms ' + (ok ? 'OK' : '실패') + ' : ' + t.name);
 
         }
 
