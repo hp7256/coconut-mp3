@@ -1306,8 +1306,20 @@
             showLink(t.link);
             api.ytPauseBrowser();
 
-            // 예비 방식으로 다 받아 둔 소리가 있으면 그 파일로 바로 (옮겨 듣기 가능)
+            // 미리 받아 둔 소리가 있으면 그 파일로 바로 (옮겨 듣기 가능)
+            const tCache = Date.now();
+            const waitMsg = setTimeout(() => {
+
+                if (my === playSeq) {
+
+                    toast('유튜브 연결 중...', 20000);
+
+                }
+
+            }, 300);
             const cached = await api.ytCacheGet(t.link);
+
+            clearTimeout(waitMsg);
 
             if (cached && my === playSeq) {
 
@@ -1320,9 +1332,21 @@
                     state.deck = okc ? 'play' : 'stop';
                     update();
 
+                    if (api.log) {
+
+                        api.log('유튜브 재생 받아둔 파일 ' + (Date.now() - tCache) + 'ms ' + (okc ? 'OK' : '실패') + ' : ' + t.name);
+
+                    }
+
                 }
 
                 if (okc) {
+
+                    if (my === playSeq) {
+
+                        prefetchAround(my);
+
+                    }
 
                     return;
 
@@ -1339,7 +1363,10 @@
 
             }
 
+            const tInfo = Date.now();
             const info = await getYtInfo(t.link);
+
+            ytTiming = { ready: ready, info: Date.now() - tInfo, start: Date.now() };
 
             // 기다리는 동안 다른 곡을 눌렀으면 이 결과는 버린다 (제목만 채움)
             if (info.ok && t.pending) {
@@ -1409,6 +1436,14 @@
 
         }
 
+        // 유튜브: 정보 받기 · 소리 열기에 걸린 시간을 log.txt 에 남긴다
+        if (t.type === 'YT' && ytTiming && api.log) {
+
+            api.log('유튜브 재생 미리받음=' + (ytTiming.ready ? 'O' : 'X') + ' 정보 ' + ytTiming.info + 'ms 열기 ' + (Date.now() - ytTiming.start) + 'ms ' + (ok ? 'OK' : '실패') + ' ' + String(url).slice(8, 16) + ' : ' + t.name);
+            ytTiming = null;
+
+        }
+
         // 유튜브 주소를 직접 못 열면 예비 방식(yt-dlp → MP3 흐름)으로 한 번 더
         if (!ok && t.type === 'YT' && t.link) {
 
@@ -1451,7 +1486,8 @@
 
     const ytInfoCache = new Map();
     const YT_INFO_KEEP = 90 * 60 * 1000;   // 유튜브 소리 주소는 몇 시간 뒤 막히므로 90분만 쓴다
-    let shuffleNext = null;               // 섞어 듣기에서 다음에 틀 곡 (미리 정해 두고 미리 받는다)
+    let shuffleNext = null;
+    let ytTiming = null;                  // 정보 받기 · 소리 열기 시간 (log.txt 기록용)               // 섞어 듣기에서 다음에 틀 곡 (미리 정해 두고 미리 받는다)
 
 
     function getYtInfo(link) {
@@ -1550,13 +1586,22 @@
 
             list.push(state.files[(state.current - 1 + n) % n]);
 
+            // 소리를 통째로 미리 받는다 (20분 넘는 긴 영상은 빼고). 다음 곡부터 차례로.
+            const links = [];
+
             for (const t of list) {
 
-                if (t && t.type === 'YT' && t.link && !t.pending) {
+                if (t && t.type === 'YT' && t.link && !t.pending && !(t.len > 20 * 60) && !links.includes(t.link)) {
 
-                    getYtInfo(t.link);
+                    links.push(t.link);
 
                 }
+
+            }
+
+            if (links.length && api.ytPrefetch) {
+
+                api.ytPrefetch(links);
 
             }
 

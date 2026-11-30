@@ -637,6 +637,110 @@ function ytCacheDir() {
 }
 
 
+// ---------------------------------------------------------------
+// 다음 곡 · 이전 곡 소리를 미리 통째로 받아 두기
+// 받아 두면 누르는 순간 내 PC 파일처럼 바로 나온다 (403 · 예비 방식도 피함)
+// 한 번에 하나씩만 받는다 (여러 개를 함께 받으면 서로 느려짐)
+// ---------------------------------------------------------------
+
+const ytPrefetchQueue = [];
+const ytPrefetchBusy = {};          // 링크 → 받기 끝나면 풀리는 약속(Promise)
+let ytPrefetchRunning = false;
+
+
+function ytPrefetch(link) {
+
+    if (!link || (ytCache[link] && fs.existsSync(ytCache[link])) || ytPrefetchBusy[link] || ytPrefetchQueue.includes(link)) {
+
+        return;
+
+    }
+
+    ytPrefetchQueue.push(link);
+    runYtPrefetch();
+
+}
+
+
+function runYtPrefetch() {
+
+    if (ytPrefetchRunning || ytPrefetchQueue.length === 0) {
+
+        return;
+
+    }
+
+    const link = ytPrefetchQueue.shift();
+
+    if (ytCache[link] && fs.existsSync(ytCache[link])) {
+
+        runYtPrefetch();
+        return;
+
+    }
+
+    ytPrefetchRunning = true;
+
+    let release = null;
+
+    ytPrefetchBusy[link] = new Promise((r) => {
+
+        release = r;
+
+    });
+
+    const t0 = Date.now();
+    const base = path.join(ytCacheDir(), 'pf-' + Date.now());
+    const p = ytSpawn(['-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best', '--no-playlist', '--no-part', '-q', '--no-warnings',
+        '-o', base + '.%(ext)s', '--print', 'after_move:filepath', link], false);
+    let out = '';
+    let err = '';
+
+    p.stdout.on('data', (d) => {
+
+        out += d;
+
+    });
+
+    p.stderr.on('data', (d) => {
+
+        err += d.toString();
+
+    });
+
+    const done = () => {
+
+        delete ytPrefetchBusy[link];
+        release();
+        ytPrefetchRunning = false;
+        runYtPrefetch();
+
+    };
+
+    p.on('error', done);
+
+    p.on('close', (code) => {
+
+        const file = out.trim().split(/\r?\n/).pop();
+
+        if (code === 0 && file && fs.existsSync(file)) {
+
+            ytCache[link] = file;
+            writeLog('유튜브 미리 받음 ' + (Date.now() - t0) + 'ms : ' + link);
+
+        } else {
+
+            writeLog('유튜브 미리 받기 실패 (' + code + ') ' + err.trim().slice(-200) + ' : ' + link);
+
+        }
+
+        done();
+
+    });
+
+}
+
+
 function ytPipeResponse(link) {
 
     stopRadio();
@@ -1919,11 +2023,39 @@ function setupIpc() {
     // 유튜브: 재생용 오디오 주소와 제목 얻기
     ipcMain.handle('yt:info', (e, link) => runYtInfo(link));
 
+    // 화면 쪽에서 남기는 기록 (느릴 때 원인 찾기용)
+    ipcMain.on('app:log', (e, text) => writeLog(String(text).slice(0, 500)));
+
     // 유튜브 재생목록 · 믹스: 영상 목록만 빨리 받기
     ipcMain.handle('yt:list', (e, link) => runYtList(link));
 
     // 이미 다 받아 둔 유튜브 소리가 있으면 그 파일 주소 (바로 틀고 옮겨 듣기 가능)
-    ipcMain.handle('yt:cache-get', (e, link) => (ytCache[link] && fs.existsSync(ytCache[link]) ? localUrl(ytCache[link]) : null));
+    // 다음 곡 · 이전 곡 소리 미리 받기 (차례대로)
+    ipcMain.on('yt:prefetch', (e, links) => {
+
+        // 예전 요청은 버리고 지금 곡 주변만 받는다
+        ytPrefetchQueue.length = 0;
+
+        for (const l of [].concat(links || [])) {
+
+            ytPrefetch(l);
+
+        }
+
+    });
+
+    ipcMain.handle('yt:cache-get', async (e, link) => {
+
+        // 지금 미리 받는 중인 곡이면 끝날 때까지 기다린다 (새로 또 받지 않게)
+        if (ytPrefetchBusy[link]) {
+
+            await ytPrefetchBusy[link];
+
+        }
+
+        return ytCache[link] && fs.existsSync(ytCache[link]) ? localUrl(ytCache[link]) : null;
+
+    });
 
     // 유튜브: 음원 추출 (MP3 저장) - 추출할 때마다 저장 폴더를 고른다 (지난번 폴더가 기본)
     ipcMain.handle('yt:extract', async (e, link, title) => {
@@ -2427,6 +2559,107 @@ function updMsg(text) {
 }
 
 
+// 켜져 있는 exe 를 .old 로 비키고, 받은 새 exe 를 제 이름으로 둔다 (성공하면 true)
+function swapNow(part, newExe, oldExe) {
+
+    const aside = oldExe + '.old';
+
+    try {
+
+        try {
+
+            fs.unlinkSync(aside);
+
+        } catch (e) {
+
+            // 예전 .old 가 없으면 그만
+
+        }
+
+        fs.renameSync(oldExe, aside);
+
+    } catch (e) {
+
+        writeLog('업데이트 이름 바꾸기 실패(지금 exe) ' + e.message);
+        return false;
+
+    }
+
+    try {
+
+        fs.renameSync(part, newExe);
+
+    } catch (e) {
+
+        writeLog('업데이트 이름 바꾸기 실패(새 exe) ' + e.message);
+
+        // 되돌려 놓는다
+        try {
+
+            fs.renameSync(aside, oldExe);
+
+        } catch (x) {
+
+            // 되돌리지 못하면 PowerShell 방식이 .old 없이 처리한다
+
+        }
+
+        return false;
+
+    }
+
+    writeLog('업데이트 바꿈 → ' + newExe);
+    return true;
+
+}
+
+
+// 켤 때: 지난 업데이트에서 남은 .old · .download 파일 지우기
+function cleanUpdateLeftovers() {
+
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+
+    if (!exe) {
+
+        return;
+
+    }
+
+    const dir = path.dirname(exe);
+    let names = [];
+
+    try {
+
+        names = fs.readdirSync(dir);
+
+    } catch (e) {
+
+        return;
+
+    }
+
+    for (const n of names) {
+
+        if (/\.exe\.(old|download)$/i.test(n)) {
+
+            try {
+
+                fs.unlinkSync(path.join(dir, n));
+                writeLog('업데이트 남은 파일 지움 ' + n);
+
+            } catch (e) {
+
+                // 아직 잡혀 있으면 다음에 지운다
+
+            }
+
+        }
+
+    }
+
+}
+
+
 // 새 exe 를 받아서, 프로그램이 끝난 뒤 바꿔 끼우고 다시 켠다
 async function installUpdate(rel, latest) {
 
@@ -2553,17 +2786,43 @@ async function installUpdate(rel, latest) {
     writeLog('업데이트 받음 ' + latest + ' → ' + newExe);
     updMsg('새 버전으로 바꾸고 다시 켭니다...');
 
-    // 프로그램(과 portable 실행기)이 끝나기를 기다렸다가 파일을 바꾸고 새 exe 를 켠다
+    // 1) 켜져 있는 exe 도 이름은 바꿀 수 있다: 지금 exe 를 .old 로 비키고 새 exe 를 그 자리에 둔다
+    if (swapNow(part, newExe, oldExe)) {
+
+        try {
+
+            const p = spawn(newExe, [], { detached: true, stdio: 'ignore', cwd: dir });
+
+            p.on('error', (e) => writeLog('업데이트 새 exe 실행 실패 ' + e.message));
+            p.unref();
+
+        } catch (e) {
+
+            writeLog('업데이트 새 exe 실행 실패 ' + e.message);
+
+        }
+
+        setTimeout(() => app.quit(), 600);
+        return;
+
+    }
+
+    // 2) 이름을 못 바꾸면: 프로그램이 끝나기를 기다렸다가 PowerShell 이 바꾸고 다시 켠다 (결과는 log.txt 에)
     const q = (v) => "'" + String(v).replace(/'/g, "''") + "'";
+    const logFile = path.join(app.getPath('userData'), 'log.txt');
     const ps = [
         '$ErrorActionPreference = "SilentlyContinue"',
+        '$log = ' + q(logFile),
+        'function L($t) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString("s") + " 업데이트(PS) " + $t) -Encoding UTF8 }',
         'foreach ($id in @(' + process.pid + ', ' + process.ppid + ')) { Wait-Process -Id $id -Timeout 30 }',
         'Start-Sleep -Milliseconds 700',
         '$src = ' + q(part),
         '$dst = ' + q(newExe),
         '$old = ' + q(oldExe),
-        'for ($i = 0; $i -lt 30; $i++) { try { Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; break } catch { Start-Sleep 1 } }',
-        'if ($old -ne $dst) { for ($i = 0; $i -lt 30; $i++) { try { Remove-Item -LiteralPath $old -Force -ErrorAction Stop; break } catch { Start-Sleep 1 } } }',
+        '$ok = $false',
+        'for ($i = 0; $i -lt 30; $i++) { try { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; $ok = $true; break } catch { $e = $_.Exception.Message; Start-Sleep 1 } }',
+        'if ($ok) { Remove-Item -LiteralPath $src -Force; L "바꿈" } else { L ("실패 " + $e) }',
+        'if ($ok -and $old -ne $dst) { Remove-Item -LiteralPath $old -Force }',
         'if (Test-Path -LiteralPath $dst) { Start-Process -FilePath $dst } else { Start-Process -FilePath $old }'
     ].join('\r\n');
 
@@ -2707,6 +2966,7 @@ app.whenReady().then(() => {
     // 켠 뒤 조금 있다가 새 버전 확인 (화면이 먼저 뜨도록)
     setTimeout(() => {
 
+        cleanUpdateLeftovers();
         checkUpdate(false);
         updateYtdlp(false);
 

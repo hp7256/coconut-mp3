@@ -130,6 +130,7 @@
         radioStop: send('radioStop'),
         nowPlaying: send('nowPlaying'),
         logWarn: send('log'),
+        log: send('log'),
         pcmUrl: (u) => u.replace('/media?', '/pcm?').replace('/radio?', '/pcmradio?'),
         onMediaKey: on('media:key'),
         radioUrl: (src) => 'https://appassets.androidplatform.net/radio?id=' + encodeURIComponent(src) + '&t=' + Date.now(),
