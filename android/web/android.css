@@ -15,7 +15,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 body.android .winbtn[aria-label="최대화"]{display:none !important}
 
 /* 세로 스킨: 링크 칸 글자를 키운다 */
-body.portrait input.yt{font-size:22px;padding-left:14px}
+body.portrait input.yt,body.portrait textarea.yt{font-size:22px;padding-left:14px}
 
 /* 메뉴: 스킨과 어울리는 금속판 + 주황 불빛 */
 .amenu{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
@@ -67,3 +67,8 @@ body.portrait .biglist .bighead > span:nth-child(2){font-size:22px !important;al
 body.portrait .row{height:auto !important;padding-top:6px;padding-bottom:6px}
 
 body.portrait .row .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
+
+/* 세로 화면 링크 상자: ✕ 크게, 붙여넣기 · 링크 재생 글자도 조금 크게 */
+body.portrait .hs.ytb.joined[aria-label="링크 지우기"] svg{transform:scale(1.9)}
+
+body.portrait .hs.ytb.joined{font-size:21px}

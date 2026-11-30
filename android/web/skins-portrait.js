@@ -51,12 +51,12 @@ window.SKINS.p1 = {
     volumeKnob: { img: 'knobV.png', x: 571, y: 1187, s: 119 },
     art: [40, 673, 318, 320],
     yt: {
-        input: [236, 518, 424, 64],       // 링크 칸 · ✕ · 붙여넣기는 한 상자로 붙인다 (joined)
-        clear: [660, 518, 64, 64],
-        paste: [724, 518, 140, 64],
+        input: [236, 518, 412, 126],      // 링크 칸(두 줄) · ✕ · 붙여넣기 / 링크 재생은 한 상자로 붙인다 (joined)
+        lines: 2,
+        clear: [648, 518, 70, 126],
+        paste: [718, 518, 146, 62],
+        play: [718, 582, 146, 62],        // 링크 재생은 붙여넣기 밑에 같은 크기 (휴대폰에는 음원 추출이 없다)
         joined: true,
-        play: [40, 594, 406, 50],
-        extract: [456, 594, 406, 50],
         drawn: true,
         ytOnly: true,                     // 유튜브 링크만 붙여넣기
         placeholder: 'YouTube 링크'
@@ -158,12 +158,12 @@ window.SKINS.p2 = {
     // 라디오: 카세트 자리에 방송 목록 (유튜브 줄은 표시창 아래에 늘 있다)
     screen: { box: [26, 720, 574, 356], modes: ['radio'], radioUp: 108 },
     yt: {
-        input: [222, 596, 504, 46],
-        clear: [726, 596, 50, 46],
-        paste: [776, 596, 130, 46],
+        input: [222, 596, 486, 92],       // 링크 칸(두 줄) · ✕ · 붙여넣기 / 링크 재생 (스킨 2 와 같은 꼴)
+        lines: 2,
+        clear: [708, 596, 62, 92],
+        paste: [770, 596, 136, 46],
+        play: [770, 642, 136, 46],
         joined: true,
-        play: [36, 648, 431, 40],
-        extract: [475, 648, 431, 40],
         drawn: true,
         ytOnly: true,
         placeholder: 'YouTube 링크'

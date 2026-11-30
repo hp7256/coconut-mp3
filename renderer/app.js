@@ -3684,7 +3684,8 @@
         // 유튜브 바
         const y = skin.yt;
 
-        ui.url = mk('input', 'yt', y.input);
+        // 두 줄 링크 칸 (긴 주소도 다 보이게)
+        ui.url = mk(y.lines > 1 ? 'textarea' : 'input', 'yt', y.input);
 
         // 음원 추출 진행 막대 (링크 칸 위에 겹쳐 보인다)
         // 진행 막대는 링크 칸 안쪽에만 (✕ 버튼과 겹치지 않게)
@@ -3693,7 +3694,17 @@
         ui.xbar = mk('div', 'xbar hidden', [y.input[0] + 2, y.input[1] + 2, xr - y.input[0] - 2, y.input[3] - 4]);
         ui.xfill = mk('div', 'xfill', null, ui.xbar);
         ui.xtext = mk('span', 'xtext', null, ui.xbar);
-        ui.url.type = 'text';
+        if (ui.url.tagName === 'INPUT') {
+
+            ui.url.type = 'text';
+
+        } else {
+
+            ui.url.rows = y.lines;
+            ui.url.spellcheck = false;
+
+        }
+
         // 예제 글자는 보이지 않게: 비어 있으면 회색, 링크가 들어오면 앰버색 (style.css input.yt.filled)
         ui.url.placeholder = '';
         ui.url.value = state.url;
@@ -3738,6 +3749,7 @@
 
             if (e.key === 'Enter') {
 
+                e.preventDefault();
                 playLink();
 
             }
@@ -3817,6 +3829,13 @@
 
             }
             ytPlay.classList.add('ytb');
+
+            if (y.joined) {
+
+                ytPlay.classList.add('joined');
+
+            }
+
             ytPlay.innerHTML = icon('play') + '<span>링크 재생</span>';
             if (ytExt) {
 
