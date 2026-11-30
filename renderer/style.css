@@ -166,8 +166,9 @@ a:hover{color:#ffd28a}
     box-shadow:0 0 0 2px rgba(255,170,40,.9),0 0 10px 4px rgba(255,150,30,.75),0 0 22px 8px rgba(255,140,20,.35)}
 .jackicon{position:absolute;pointer-events:none;border-radius:6px;background:radial-gradient(ellipse at center,rgba(255,170,40,.55) 0,rgba(255,150,30,0) 70%);mix-blend-mode:screen}
 .hs.key:focus-visible{outline:none}
-.artbox{position:absolute;padding:0;border:none;background:transparent;cursor:pointer;overflow:hidden;border-radius:2px}
+.artbox{position:absolute;padding:0;border:none;background:transparent;cursor:pointer;overflow:hidden;border-radius:12px}
 .artbox:hover{box-shadow:0 0 0 2px rgba(255,181,71,.55)}
+.artdef{position:absolute;left:0;top:0;object-fit:cover;pointer-events:none}
 .cover{position:absolute;left:0;top:0;object-fit:cover;object-position:center;pointer-events:none}
 .artbox.has::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 14px rgba(0,0,0,.45)}
 .mpanel{position:absolute;box-sizing:border-box;border-radius:10px;pointer-events:none;
@@ -279,7 +280,13 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
 .knobring{position:absolute;pointer-events:none}
 /* 유튜브 링크 칸: 비어 있으면 회색, 링크가 들어오면 앰버색 */
 input.yt{background:#f3f4f5;transition:background-color .25s}
+.ytback{position:absolute;pointer-events:none}
+.ytfield{position:absolute;box-sizing:border-box;border-radius:14px;background:#f3f4f5;pointer-events:none;
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.35);transition:background-color .25s}
+.ytfield.filled{background:#ffbf47}
+.ytfield svg{position:absolute}
 input.yt.filled{background:#ffbf47;color:#1a1206;font-weight:600}
+input.yt.onfield,input.yt.onfield.filled{background:transparent}
 /* 재생목록 곡 이름: 길면 두 줄까지, 넘치면 … */
 .row .nm{flex-grow:1;flex-basis:0;min-width:0;overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:keep-all;overflow-wrap:anywhere}
 .row:has(.nm){padding-top:3px;padding-bottom:3px}
