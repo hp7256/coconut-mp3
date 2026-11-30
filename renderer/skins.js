@@ -124,8 +124,9 @@ window.SKINS = {
             FM: [67, 306, 88, 38],
             AM: [168, 306, 88, 38]
         },
-        volumeKnob: { img: 'knob.png', x: 1345, y: 161, s: 148 },
-        tuningKnob: { img: 'knob.png', x: 1463, y: 364, s: 50 },   // 작은 튜닝 노브 (설정 버튼 오른쪽)
+        // 볼륨 · 튜닝 노브: 같은 크기로 한 줄 (표시창을 130 줄여서 자리를 만듦)
+        volumeKnob: { img: 'knob.png', x: 1196.5, y: 176.5, s: 111 },
+        tuningKnob: { img: 'knob.png', x: 1368.5, y: 176.5, s: 111 },
         winButtons: { min: [1185, 33, 20, 20], max: [1185, 56, 20, 20], close: [1185, 79, 20, 20] },
         yt: {
             input: [488, 381, 425, 28],
@@ -136,18 +137,18 @@ window.SKINS = {
             placeholder: 'https://www.youtube.com/watch?v='
         },
         lcd: {
-            box: [292, 140, 980, 210],
+            box: [292, 140, 850, 210],
             big: true,
-            bigTime: { x: 768, y: 172, size: 54 },
-            title: { x: 769, y: 228, w: 380, h: 30, size: 24 },
+            bigTime: { x: 768, y: 175, size: 48 },
+            title: { x: 769, y: 228, w: 250, h: 30, size: 24 },
             artist: { x: 771, y: 263 },
             album: { x: 771, y: 287 },
             elapsed: { x: 478, y: 320 },
-            total: { x: 1000, y: 320 },
-            progress: { x: 544, y: 328, w: 438, glow: true },
-            shuffle: [1077, 310, 51, 36],
-            repeat: [1140, 310, 50, 36],
-            list: [1202, 310, 52, 36]
+            total: { x: 870, y: 320 },
+            progress: { x: 544, y: 328, w: 308, glow: true },
+            shuffle: [947, 310, 51, 36],
+            repeat: [1010, 310, 50, 36],
+            list: [1072, 310, 52, 36]
         },
         spectrum: { box: [312, 182, 426, 130], bars: 24, barW: 14, gap: 4 },
         playlist: {
