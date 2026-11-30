@@ -13,8 +13,8 @@ window.SKINS = {
         version: { x: 1392, y: 164, w: 151, size: 12, right: true },     // DOUBLE DECK · MP3 아랫줄 버전 표시
         jack: { x: 811, y: 842, r: 15, icon: [798, 785, 28, 26] },     // 헤드폰 단자 (구멍 중심, 반지름)     // cocoNut MP3 아래 버전 표시
         cones: [
-            { img: 'coneL.png', x: 103, y: 532, s: 224 },
-            { img: 'coneR.png', x: 1288, y: 532, s: 224 }
+            { img: 'coneL.png', x: 103, y: 542, s: 224 },
+            { img: 'coneR.png', x: 1292, y: 539, s: 224 }
         ],
         keys: {
             // 스킨 2 와 같은 순서 · 같은 모양 (위 기호, 아래 영문)
