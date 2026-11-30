@@ -3981,7 +3981,8 @@
 
         showSite();
 
-        const ytExt = noExt ? null : hot(y.extract, '음원 추출 (MP3)', extract);
+        // 추출 자리가 없는 스킨(세로 스킨) 이나 휴대폰 앱이면 추출 버튼을 만들지 않는다
+        const ytExt = (api.android || !y.extract) ? null : hot(y.extract, '음원 추출 (MP3)', extract);
 
         if (y.settings) {
 
