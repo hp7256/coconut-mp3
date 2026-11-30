@@ -133,6 +133,9 @@
         recStart: ask('recStart'),
         recData: send('recData'),
         recStop: ask('recStop'),
+        recChoose: () => chooseRec(),
+        micStart: ask('micStart'),
+        micStop: ask('micStop'),
         logWarn: send('log'),
         log: send('log'),
         pcmUrl: (u) => u.replace('/media?', '/pcm?').replace('/radio?', '/pcmradio?'),
@@ -168,7 +171,9 @@
         photo: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>',
         reset: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/></svg>',
         down: '<svg viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M4 21h16"/></svg>',
-        power: '<svg viewBox="0 0 24 24"><path d="M7 6.5a8 8 0 1 0 10 0"/><path d="M12 3v8"/></svg>'
+        power: '<svg viewBox="0 0 24 24"><path d="M7 6.5a8 8 0 1 0 10 0"/><path d="M12 3v8"/></svg>',
+        music: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
+        mic: '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>'
     };
 
     let menuEl = null;
@@ -196,6 +201,14 @@
         const m = menuEl;
 
         menuEl = null;
+
+        // 고르지 않고 닫으면 (✕ · 바깥 · 뒤로) 알려 준다
+        if (!m.chosen && m.onClose) {
+
+            m.onClose();
+
+        }
+
         m.classList.remove('show');
         setTimeout(() => m.remove(), 160);
 
@@ -206,8 +219,8 @@
     window.__androidBack = closeMenu;
 
 
-    // items: [{ icon, label, on, act }] 또는 'line' (구분선)
-    function openMenu(title, items) {
+    // items: [{ icon, label, on, act }] 또는 'line' (구분선), onClose: 고르지 않고 닫았을 때
+    function openMenu(title, items, onClose) {
 
         closeMenu();
 
@@ -246,6 +259,7 @@
                 + (it.on ? '<span class="amenu-led"></span>' : '');
             b.addEventListener('click', () => {
 
+                wrap.chosen = true;
                 closeMenu();
                 setTimeout(it.act, 60);
 
@@ -265,6 +279,7 @@
 
         });
 
+        wrap.onClose = onClose || null;
         document.body.appendChild(wrap);
         menuEl = wrap;
         requestAnimationFrame(() => wrap.classList.add('show'));
@@ -318,6 +333,21 @@
         items.push({ icon: 'power', label: '종료', danger: true, act: () => call('close') });
 
         openMenu('cocoNut MP3 <small>' + (window.api.version || '') + '</small>', items);
+
+    }
+
+
+    // 녹음 버튼: 무엇을 녹음할지 고르기 (재생 소리 · 마이크) → 'play' / 'mic' / null
+    function chooseRec() {
+
+        return new Promise((resolve) => {
+
+            openMenu('녹음 <small>무엇을 녹음할까요?</small>', [
+                { icon: 'music', label: '재생 중인 소리<small>음악 · 유튜브 · 라디오</small>', act: () => resolve('play') },
+                { icon: 'mic', label: '마이크<small>목소리 · 주변 소리</small>', act: () => resolve('mic') }
+            ], () => resolve(null));
+
+        });
 
     }
 

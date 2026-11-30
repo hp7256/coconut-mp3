@@ -1,11 +1,13 @@
 package com.cladco.coconut
 
+import android.Manifest
 import android.app.AlertDialog
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -33,6 +35,7 @@ class Bridge(private val act: MainActivity) {
     // 고르기 창을 띄우고 결과를 기다리는 요청 (창 종류 → 요청 번호)
     private val waiting = HashMap<Int, Int>()
     private var plItems: JSONArray? = null
+    private var micWaiting = -1
 
     private val AUDIO = Regex("\\.(mp3|m4a|aac|ogg|opus|wav|flac)$", RegexOption.IGNORE_CASE)
 
@@ -42,6 +45,7 @@ class Bridge(private val act: MainActivity) {
         const val PICK_FOLDER = 12
         const val PICK_COVER = 13
         const val PL_LOAD = 15
+        const val MIC_PERMISSION = 901
 
     }
 
@@ -309,6 +313,24 @@ class Bridge(private val act: MainActivity) {
 
             "saveRecording" -> reply(id, notYet("녹음은 녹음 버튼으로 해 주세요"))
 
+            // 마이크 녹음: 권한이 없으면 먼저 묻는다
+            "micStart" -> {
+
+                if (act.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+
+                    reply(id, MicRecorder.start(act.applicationContext))
+
+                } else {
+
+                    micWaiting = id
+                    act.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MIC_PERMISSION)
+
+                }
+
+            }
+
+            "micStop" -> Thread { reply(id, MicRecorder.stop(act.applicationContext)) }.start()
+
             "showMenu" -> {
 
                 showMenu()
@@ -418,6 +440,32 @@ class Bridge(private val act: MainActivity) {
             Log.w("고르기 창 열기 실패: " + e.message)
             waiting.remove(kind)
             reply(id, null)
+
+        }
+
+    }
+
+
+    // 마이크 권한을 물은 결과
+    fun onPermission(code: Int, granted: Boolean) {
+
+        if (code != MIC_PERMISSION || micWaiting < 0) {
+
+            return
+
+        }
+
+        val id = micWaiting
+
+        micWaiting = -1
+
+        if (granted) {
+
+            reply(id, MicRecorder.start(act.applicationContext))
+
+        } else {
+
+            reply(id, JSONObject().put("ok", false).put("error", "마이크 권한이 없어 녹음할 수 없습니다 (설정 → 앱 → cocoNut MP3 → 권한)"))
 
         }
 

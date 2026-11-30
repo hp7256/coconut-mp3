@@ -2919,6 +2919,27 @@
 
         }
 
+        // 안드로이드: 재생 소리 / 마이크 중에 고른다
+        if (api.recChoose) {
+
+            api.recChoose().then((how) => {
+
+                if (how === 'mic') {
+
+                    recordMic();
+
+                } else if (how === 'play') {
+
+                    recordToApp();
+
+                }
+
+            });
+
+            return;
+
+        }
+
         // 안드로이드: 소리를 앱에 보내 m4a 로 저장
         if (api.recStart) {
 
@@ -3039,6 +3060,54 @@
         };
 
         toast('● 녹음 시작 · 녹음 버튼을 다시 누르면 저장', 3000);
+        update();
+
+    }
+
+
+    // 안드로이드: 마이크 녹음 (목소리 · 주변 소리) → 음악/cocoNut 에 m4a
+    async function recordMic() {
+
+        const r = await api.micStart();
+
+        if (!r || !r.ok) {
+
+            toast(r ? r.error : '마이크 녹음을 시작하지 못했습니다', 6000);
+
+            return;
+
+        }
+
+        recorder = {
+
+            startedAt: Date.now(),
+
+            stop: async () => {
+
+                recorder = null;
+                update();
+                busy('녹음 파일 저장 중...');
+
+                const s = await api.micStop();
+
+                busy(null);
+
+                if (s && s.ok) {
+
+                    addTracks([s]);
+                    toast('녹음 저장 (음악/cocoNut): ' + s.name, 6000);
+
+                } else {
+
+                    toast(s ? s.error : '녹음 저장 실패', 6000);
+
+                }
+
+            }
+
+        };
+
+        toast('● 마이크 녹음 시작 · 녹음 버튼을 다시 누르면 저장', 3000);
         update();
 
     }

@@ -240,8 +240,18 @@ class MainActivity : Activity() {
     }
 
 
+    // 마이크 권한을 물은 결과
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        bridge.onPermission(requestCode, grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED)
+
+    }
+
+
     override fun onDestroy() {
 
+        MicRecorder.close()
         PlayService.stopNow()
         RadioStream.stop()
 

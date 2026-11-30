@@ -84,3 +84,8 @@ body.portrait .hs.ytb.joined[aria-label="링크 재생"]{border-radius:0 14px 14
 
 /* LP 스킨 앨범 칸: 테두리 여백 없이 사진만, 둥근 모서리 */
 body.portrait .artbox{border-radius:12px}
+
+/* 메뉴 항목 아래 작은 설명 글자 (녹음 고르기 등) */
+.amenu-txt small{display:block;margin-top:2px;font:500 13px 'Segoe UI',sans-serif;color:#a9abae}
+
+.amenu-item.on .amenu-txt small{color:#d99a3c}
