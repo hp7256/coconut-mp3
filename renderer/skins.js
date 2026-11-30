@@ -42,8 +42,9 @@ window.SKINS = {
             AM: [187, 340, 46, 37]
         },
         dial: { box: [333, 208, 901, 132], fm0: 462.84, fmStep: 34.367, ox: 310, k: 0.9044 },
-        tuningKnob: { img: 'knob.png', x: 1418, y: 225, s: 100, mark: true },
-        volumeKnob: { img: 'knob.png', x: 1278, y: 225, s: 100, mark: true },   // 튜닝 노브와 같은 크기
+        // 노브 중심은 스킨 그림의 노브 홈(둥근 테)으로 잰 자리 (1469.3, 274.3) · (1329.4, 274.3)
+        tuningKnob: { img: 'knob.png', x: 1419.3, y: 224.3, s: 100, mark: true },
+        volumeKnob: { img: 'knob.png', x: 1279.4, y: 224.3, s: 100, mark: true },   // 튜닝 노브와 같은 크기
         volumeLabel: { x: 1278, y: 349, w: 100 },
         tuningLabel: { x: 1418, y: 349, w: 100 },
         winButtons: { min: [1288, 70, 28, 28], max: [1322, 70, 28, 28], close: [1356, 70, 28, 28] },

@@ -1159,11 +1159,15 @@
         // 최대화로 가로세로 비율이 달라져도 노브는 둥글게 돈다
         const t = 'scale(var(--cx,1),var(--cy,1)) rotate(' + Math.round(deg) + 'deg)';
 
-        k.el.style.transform = t;
-
         if (k.mark) {
 
+            // 표시 점이 있는 노브: 금속 빛 반사는 조명이라 그대로 두고 점만 돈다 (진짜 노브처럼, 흔들림 없음)
+            k.el.style.transform = 'scale(var(--cx,1),var(--cy,1))';
             k.mark.style.transform = t;
+
+        } else {
+
+            k.el.style.transform = t;
 
         }
 
