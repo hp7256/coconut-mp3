@@ -3629,9 +3629,11 @@
 
         }
 
+        let pb = null;
+
         if (y.paste) {
 
-            const pb = hot(y.paste, '붙여넣기', pasteLink);
+            pb = hot(y.paste, '붙여넣기', pasteLink);
 
             pb.classList.add('ytb');
             pb.innerHTML = '<svg width="22" height="24" viewBox="0 0 22 24"><rect x="3" y="4" width="16" height="18" rx="2.5" fill="none" stroke="#fff" stroke-width="2"/><rect x="7" y="1.5" width="8" height="5" rx="1.5" fill="#2a2a2c" stroke="#fff" stroke-width="1.8"/></svg><span>붙여넣기</span>';
@@ -3662,6 +3664,23 @@
 
             clr.classList.add('ytb');
             clr.innerHTML = icon('close');
+
+            // 링크 칸 · ✕ · 붙여넣기를 한 상자로: 바깥 테 하나, 버튼 모서리는 각지게
+            if (y.joined) {
+
+                const right = y.paste ? y.paste[0] + y.paste[2] : y.clear[0] + y.clear[2];
+
+                mk('div', 'ytjoin', [y.input[0], y.input[1], right - y.input[0], y.input[3]]);
+                ui.url.classList.add('joined');
+                clr.classList.add('joined');
+
+                if (pb) {
+
+                    pb.classList.add('joined');
+
+                }
+
+            }
             ytPlay.classList.add('ytb');
             ytPlay.innerHTML = icon('play') + '<span>링크 재생</span>';
             ytExt.classList.add('ytb', 'ext');

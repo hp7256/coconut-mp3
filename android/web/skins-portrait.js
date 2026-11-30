@@ -50,9 +50,10 @@ window.SKINS.p1 = {
     volumeKnob: { img: 'knobV.png', x: 580, y: 1202, s: 101 },
     art: [40, 673, 318, 320],
     yt: {
-        input: [236, 518, 420, 64],
-        clear: [660, 518, 58, 64],
+        input: [236, 518, 424, 64],       // 링크 칸 · ✕ · 붙여넣기는 한 상자로 붙인다 (joined)
+        clear: [660, 518, 64, 64],
         paste: [724, 518, 140, 64],
+        joined: true,
         play: [40, 594, 406, 50],
         extract: [456, 594, 406, 50],
         drawn: true,
@@ -153,9 +154,10 @@ window.SKINS.p2 = {
     // 라디오: 카세트 자리에 방송 목록 (유튜브 줄은 표시창 아래에 늘 있다)
     screen: { box: [26, 720, 574, 356], modes: ['radio'], radioUp: 108 },
     yt: {
-        input: [222, 596, 500, 46],
-        clear: [726, 596, 46, 46],
+        input: [222, 596, 504, 46],
+        clear: [726, 596, 50, 46],
         paste: [776, 596, 130, 46],
+        joined: true,
         play: [36, 648, 431, 40],
         extract: [475, 648, 431, 40],
         drawn: true,
