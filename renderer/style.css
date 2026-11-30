@@ -280,3 +280,6 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
 /* 유튜브 링크 칸: 비어 있으면 회색, 링크가 들어오면 앰버색 */
 input.yt{background:#f3f4f5;transition:background-color .25s}
 input.yt.filled{background:#ffbf47;color:#1a1206;font-weight:600}
+/* 재생목록 곡 이름: 길면 두 줄까지, 넘치면 … */
+.row .nm{flex-grow:1;flex-basis:0;min-width:0;overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:keep-all;overflow-wrap:anywhere}
+.row:has(.nm){padding-top:3px;padding-bottom:3px}

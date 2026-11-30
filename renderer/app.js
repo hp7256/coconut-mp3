@@ -3641,7 +3641,8 @@
 
             b.type = 'button';
             b.className = 'row' + (cur ? ' sel' : (i % 2 === 1 ? ' alt' : '')) + (picks.has(t) ? ' pick' : '');
-            b.style.height = rowPx + 'px';
+            // 긴 제목은 두 줄까지 보이도록 줄 높이를 늘릴 수 있게 (짧으면 원래 높이)
+            b.style.minHeight = rowPx + 'px';
             b.style.fontSize = font + 'px';
 
             let ico = icon('note').replace(/currentColor/g, '#e6e6e6');
@@ -3658,7 +3659,7 @@
 
             b.innerHTML = '<span style="width:22px;display:flex;justify-content:center">' + ico + '</span>'
                 + '<span class="mono" style="width:24px">' + ('0' + (i + 1)).slice(-2) + '</span>'
-                + '<span style="flex-grow:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span>'
+                + '<span class="nm"></span>'
                 + '<span class="mono">' + (t.len ? fmt(t.len) : '--:--') + '</span>'
                 + '<span class="tag">' + (t.type === 'YT' ? linkTag(t.link) : 'MP3') + '</span>';
             b.children[2].textContent = t.name;
