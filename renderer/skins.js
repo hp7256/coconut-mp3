@@ -95,8 +95,8 @@ window.SKINS = {
         fill: [27, 22, 1508, 918],        // 최대화 때 화면에 꽉 채울 몸체 영역
         dir: 'skins/skin2/',
         cones: [
-            { img: 'coneL.png', x: 140, y: 492, s: 240 },
-            { img: 'coneR.png', x: 1220, y: 490, s: 240 }
+            { img: 'coneL.png', x: 106, y: 485, s: 240 },
+            { img: 'coneR.png', x: 1220, y: 485, s: 240 }
         ],
         keys: {
             rec: [244, 34, 97, 62],
