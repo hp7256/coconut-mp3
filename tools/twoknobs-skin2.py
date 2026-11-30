@@ -54,17 +54,74 @@ sm = Image.new('L', im.size, 0)
 ImageDraw.Draw(sm).ellipse((1505 - 13, 135 - 13, 1505 + 13, 135 + 13), fill=255)
 im = Image.composite(orig, im, sm.filter(ImageFilter.GaussianBlur(1.5)))
 
-# 3) 노브 둘레(눈금 · 테두리)를 줄여서 두 자리에 붙인다
-ring = orig.crop((OC[0] - R, OC[1] - R, OC[0] + R, OC[1] + R))
-n = int(2 * R * K)
-ring = ring.resize((n, n), Image.LANCZOS)
-rm = Image.new('L', (n, n), 0)
-ImageDraw.Draw(rm).ellipse((5, 5, n - 6, n - 6), fill=255)
-rm = rm.filter(ImageFilter.GaussianBlur(4))
+# 3) 노브 둘레: 정확한 원으로 새로 그린다 (그림자 · 크롬 테 · 눈금)
+import math
+import numpy as np
+
+KR = 148 * K / 2                         # 노브 얼굴 반지름 (덮개 그림 크기)
+
+
+def ring_layer(cx, cy):
+
+    S = 4
+    size = 200
+    yy, xx = np.mgrid[0:size * S, 0:size * S].astype(float)
+    xx = (xx + 0.5) / S - size / 2
+    yy = (yy + 0.5) / S - size / 2
+    r = np.hypot(xx, yy)
+    th = np.arctan2(yy, xx)
+    rgba = np.zeros((size * S, size * S, 4))
+
+    # 바닥 그림자 (오른쪽 아래로 조금)
+    rs = np.hypot(xx - 1.5, yy - 2.5)
+    sh = np.clip((KR + 12 - rs) / 7, 0, 1) * 0.55
+    rgba[..., :3] = 15
+    rgba[..., 3] = sh
+
+    # 크롬 테: 왼쪽 위가 밝고 오른쪽 아래가 어둡다, 가운데 줄이 가장 밝다
+    r0, r1 = KR + 1.5, KR + 7.5
+    inrim = (r >= r0) & (r <= r1)
+    t = np.clip((r - r0) / (r1 - r0), 0, 1)
+    prof = 0.55 + 0.45 * np.sin(t * math.pi)
+    light = 0.5 + 0.5 * np.cos(th - math.radians(-130))
+    light2 = 0.35 * np.clip(np.cos(th - math.radians(50)), 0, 1) ** 3
+    v = 55 + 200 * (light * 0.9 + light2) ** 0.8 * prof
+    rim = np.stack([v * 1.0, v * 0.97, v * 0.93], -1)
+    rgba[..., :3] = np.where(inrim[..., None], rim, rgba[..., :3])
+    rgba[..., 3] = np.where(inrim, 1.0, rgba[..., 3])
+
+    # 테 바깥 가는 검은 선, 얼굴과 테 사이 어두운 틈
+    for ra, rb, c in ((r1, r1 + 1.2, 25), (KR - 0.5, r0, 18)):
+
+        m = (r >= ra) & (r < rb)
+        rgba[..., :3] = np.where(m[..., None], c, rgba[..., :3])
+        rgba[..., 3] = np.where(m, 1.0, rgba[..., 3])
+
+    big_ = Image.fromarray(np.clip(rgba * [1, 1, 1, 255], 0, 255).astype(np.uint8), 'RGBA')
+
+    # 눈금: 7시 반(MIN) ~ 4시 반(MAX), 9도마다, 45도마다 길고 굵게 (4배로 그려서 줄임)
+    dd = ImageDraw.Draw(big_)
+    c0 = size * S / 2
+
+    for i in range(31):
+
+        ang = math.radians(135 + i * 9)
+        major = i % 5 == 0
+        ra, rb = (KR + 11) * S, (KR + (19 if major else 15)) * S
+        hw = (1.2 if major else 0.7) * S
+        ca, sa = math.cos(ang), math.sin(ang)
+        px, py = -sa * hw, ca * hw
+        dd.polygon([(c0 + ra * ca + px, c0 + ra * sa + py), (c0 + rb * ca + px, c0 + rb * sa + py), (c0 + rb * ca - px, c0 + rb * sa - py), (c0 + ra * ca - px, c0 + ra * sa - py)], fill=(28, 25, 24, 255))
+
+    im_ = big_.resize((size, size), Image.LANCZOS)
+
+    return im_, (int(cx - size / 2), int(cy - size / 2))
+
 
 for c in (C1, C2):
 
-    im.paste(ring, (c[0] - n // 2, c[1] - n // 2), rm)
+    lay, pos = ring_layer(*c)
+    im.alpha_composite(lay, pos)
 
 # 4) 글자 (원래 VOLUME 처럼 검게 찍힌 글씨 + 아래쪽 밝은 테)
 d = ImageDraw.Draw(im)
