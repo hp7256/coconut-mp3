@@ -333,6 +333,135 @@
     // 재생목록 저장 · 불러오기 (M3U8 파일)
     // -----------------------------------------------------------
 
+    // 작은 창: 이름 묻기 (확인 → 이름, 취소 → null)
+    function askName(text, def, okLabel) {
+
+        return new Promise((resolve) => {
+
+            const back = document.createElement('div');
+
+            back.className = 'pk-back';
+            back.innerHTML = '<div class="pk-askwin"><div class="pk-asktext"></div><input class="pk-name" type="text">'
+                + '<div class="pk-btns"><span class="pk-gap"></span>'
+                + '<button type="button" class="pk-btn" data-a="cancel">취소</button>'
+                + '<button type="button" class="pk-btn pk-ok" data-a="ok"></button></div></div>';
+            back.querySelector('.pk-asktext').textContent = text;
+            back.querySelector('.pk-ok').textContent = okLabel;
+
+            const input = back.querySelector('.pk-name');
+
+            input.value = def;
+            document.body.appendChild(back);
+            input.focus();
+            input.select();
+
+            const done = (ok) => {
+
+                back.remove();
+                resolve(ok ? input.value.trim() || def : null);
+
+            };
+
+            input.addEventListener('keydown', (e) => {
+
+                if (e.key === 'Enter') {
+
+                    e.preventDefault();
+                    done(true);
+
+                } else if (e.key === 'Escape') {
+
+                    e.preventDefault();
+                    done(false);
+
+                }
+
+            });
+
+            back.addEventListener('click', (e) => {
+
+                const b = e.target.closest('button');
+
+                if (b) {
+
+                    done(b.dataset.a === 'ok');
+
+                } else if (e.target === back) {
+
+                    done(false);
+
+                }
+
+            });
+
+        });
+
+    }
+
+
+    // 작은 창: 저장해 둔 재생목록 고르기 (최근 것부터, 맨 끝은 "다른 곳에서 찾기...")
+    function choosePlaylist(list) {
+
+        return new Promise((resolve) => {
+
+            const back = document.createElement('div');
+
+            back.className = 'pk-back';
+            back.innerHTML = '<div class="pk-askwin pl-choose"><div class="pk-asktext">불러올 재생목록을 고르세요</div><div class="pk-list"></div>'
+                + '<div class="pk-btns"><span class="pk-gap"></span><button type="button" class="pk-btn" data-a="cancel">취소</button></div></div>';
+
+            const box = back.querySelector('.pk-list');
+            const add = (label, value, i, extra) => {
+
+                const r = document.createElement('div');
+
+                r.className = 'pk-row' + (i % 2 ? ' alt' : '') + (extra || '');
+                r.textContent = label;
+                r.addEventListener('click', () => done(value));
+                box.appendChild(r);
+
+            };
+
+            list.forEach((x, i) => add(x.name, x.file, i));
+            add('다른 곳에서 찾기...', 'other', list.length, ' pl-other');
+            document.body.appendChild(back);
+
+            const done = (v) => {
+
+                back.remove();
+                document.removeEventListener('keydown', onKey, true);
+                resolve(v);
+
+            };
+
+            const onKey = (e) => {
+
+                if (e.key === 'Escape') {
+
+                    e.preventDefault();
+                    e.stopPropagation();
+                    done(null);
+
+                }
+
+            };
+
+            document.addEventListener('keydown', onKey, true);
+            back.addEventListener('click', (e) => {
+
+                if (e.target.closest('button') || e.target === back) {
+
+                    done(null);
+
+                }
+
+            });
+
+        });
+
+    }
+
+
     async function savePlaylist() {
 
         if (state.files.length === 0) {
@@ -343,7 +472,16 @@
 
         }
 
-        const r = await api.plSave(state.files.map((f) => ({ name: f.name, type: f.type, path: f.path, link: f.link, len: f.len })));
+        // 폴더는 묻지 않고 이름만: 내 음악\cocoNut\재생목록 에 저장 (같은 이름이면 덮어씀)
+        const name = await askName('재생목록 이름 (내 음악\\cocoNut\\재생목록 에 저장, 같은 이름이면 덮어씁니다)', '내 재생목록', '저장');
+
+        if (name === null) {
+
+            return;
+
+        }
+
+        const r = await api.plSave(state.files.map((f) => ({ name: f.name, type: f.type, path: f.path, link: f.link, len: f.len })), name);
 
         if (!r) {
 
@@ -358,7 +496,28 @@
 
     async function loadPlaylist() {
 
-        applyPlaylist(await api.plLoad());
+        const list = await api.plList();
+
+        // 저장해 둔 것이 없으면 바로 파일 고르기
+        if (!list.length) {
+
+            applyPlaylist(await api.plLoad());
+
+            return;
+
+        }
+
+        const pick = await choosePlaylist(list);
+
+        if (pick === 'other') {
+
+            applyPlaylist(await api.plLoad());
+
+        } else if (pick) {
+
+            applyPlaylist(await api.plLoadFile(pick));
+
+        }
 
     }
 

@@ -283,3 +283,6 @@ input.yt.filled{background:#ffbf47;color:#1a1206;font-weight:600}
 /* 재생목록 곡 이름: 길면 두 줄까지, 넘치면 … */
 .row .nm{flex-grow:1;flex-basis:0;min-width:0;overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:keep-all;overflow-wrap:anywhere}
 .row:has(.nm){padding-top:3px;padding-bottom:3px}
+/* 재생목록 불러오기 고르기 창 */
+.pl-choose .pk-list{max-height:260px;margin-bottom:12px;border:1px solid #333;border-radius:5px}
+.pl-choose .pk-row.pl-other{color:#ffbf47}
