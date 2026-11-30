@@ -1649,21 +1649,18 @@ function setupIpc() {
     });
 
     // 재생목록 저장: 다른 플레이어에서도 열리는 M3U8 (UTF-8) 형식
-    ipcMain.handle('pl:save', async (e, items) => {
+    // 폴더는 고르지 않고 늘 내 음악\cocoNut\재생목록 에 저장한다 (같은 이름이면 덮어씀, 안드로이드와 같은 방식)
+    ipcMain.handle('pl:save', async (e, items, name) => {
 
-        const dir = settings.plDir && fs.existsSync(settings.plDir) ? settings.plDir : musicDir();
-        const r = await pickPath(true, {
-            title: '재생목록 저장',
-            defaultPath: path.join(dir, '내 재생목록.m3u8'),
-            filters: [{ name: '재생목록', extensions: ['m3u8', 'm3u'] }]
-        });
+        let base = String(name || '').replace(/[\\/:*?"<>|\r\n]/g, ' ').replace(/\s+/g, ' ').trim().replace(/\.m3u8?$/i, '');
 
-        if (r.canceled || !r.filePath) {
+        if (!base) {
 
-            return null;
+            base = '내 재생목록';
 
         }
 
+        const file = path.join(plFolder(), base + '.m3u8');
         const lines = ['#EXTM3U'];
 
         for (const t of items) {
@@ -1683,7 +1680,7 @@ function setupIpc() {
 
         try {
 
-            fs.writeFileSync(r.filePath, lines.join('\r\n') + '\r\n', 'utf8');
+            fs.writeFileSync(file, lines.join('\r\n') + '\r\n', 'utf8');
 
         } catch (err) {
 
@@ -1693,19 +1690,61 @@ function setupIpc() {
 
         }
 
-        saveSettings({ plDir: path.dirname(r.filePath) });
-
-        return { ok: true, name: path.basename(r.filePath, path.extname(r.filePath)), count: (lines.length - 1) / 2 };
+        return { ok: true, name: base, count: (lines.length - 1) / 2 };
 
     });
 
-    // 재생목록 불러오기: 저장했던 M3U/M3U8 을 읽어 곡 목록으로 돌려준다
+    // 저장해 둔 재생목록 (최근 것부터)
+    ipcMain.handle('pl:list', () => {
+
+        const dir = plFolder();
+        const out = [];
+
+        for (const f of fs.readdirSync(dir)) {
+
+            if (!/\.m3u8?$/i.test(f)) {
+
+                continue;
+
+            }
+
+            try {
+
+                out.push({ name: f.replace(/\.m3u8?$/i, ''), file: path.join(dir, f), time: fs.statSync(path.join(dir, f)).mtimeMs });
+
+            } catch (err) {
+
+                // 읽을 수 없는 파일은 건너뜀
+
+            }
+
+        }
+
+        out.sort((a, b) => b.time - a.time);
+
+        return out;
+
+    });
+
+    // 목록에서 고른 재생목록 바로 불러오기
+    ipcMain.handle('pl:loadFile', (e, file) => {
+
+        if (!/\.m3u8?$/i.test(String(file || '')) || !fs.existsSync(file)) {
+
+            return { ok: false, error: '재생목록 파일을 찾지 못했습니다' };
+
+        }
+
+        return readPlaylist(file);
+
+    });
+
+    // 다른 곳에서 찾기: 보통 파일 고르기 (재생목록 폴더에서 시작)
     ipcMain.handle('pl:load', async () => {
 
-        const dir = settings.plDir && fs.existsSync(settings.plDir) ? settings.plDir : musicDir();
         const r = await pickPath(false, {
             title: '재생목록 불러오기',
-            defaultPath: dir,
+            defaultPath: plFolder(),
             properties: ['openFile'],
             filters: [{ name: '재생목록', extensions: ['m3u8', 'm3u'] }]
         });
@@ -1716,16 +1755,7 @@ function setupIpc() {
 
         }
 
-        const file = r.filePaths[0];
-        const res = readPlaylist(file);
-
-        if (res.ok) {
-
-            saveSettings({ plDir: path.dirname(file) });
-
-        }
-
-        return res;
+        return readPlaylist(r.filePaths[0]);
 
     });
 
@@ -2078,6 +2108,18 @@ function setupIpc() {
         return runYtExtract(link, false, out);
 
     });
+
+}
+
+
+// 재생목록 저장 폴더: 내 음악\cocoNut\재생목록 (안드로이드는 Music/cocoNut/재생목록)
+function plFolder() {
+
+    const dir = path.join(app.getPath('music'), 'cocoNut', '재생목록');
+
+    fs.mkdirSync(dir, { recursive: true });
+
+    return dir;
 
 }
 
