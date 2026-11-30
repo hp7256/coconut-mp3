@@ -433,6 +433,208 @@ object YouTube {
     }
 
 
+    // 소리 주소에서 끝까지 받아 o 에 쓴다 (조금씩 나눠 받기)
+    private fun download(url: String, o: OutputStream, progress: (Int) -> Unit) {
+
+        var pos = 0L
+        var total = -1L
+        var last = -1
+        val buf = ByteArray(64 * 1024)
+
+        progress(1)
+
+        do {
+
+            val c = openStream(url, pos, pos + CHUNK - 1)
+            val code = c.responseCode
+
+            if (code !in 200..299) {
+
+                c.disconnect()
+                throw Exception("HTTP " + code)
+
+            }
+
+            if (total < 0) {
+
+                total = c.getHeaderField("Content-Range")?.substringAfter("/")?.toLongOrNull() ?: c.contentLengthLong
+
+            }
+
+            c.inputStream.use { s ->
+
+                var n = s.read(buf)
+
+                while (n > 0) {
+
+                    o.write(buf, 0, n)
+                    pos += n
+
+                    val pct = if (total > 0) (pos * 100 / total).toInt().coerceIn(1, 100) else 50
+
+                    if (pct != last) {
+
+                        last = pct
+                        progress(pct)
+
+                    }
+
+                    n = s.read(buf)
+
+                }
+
+            }
+
+            c.disconnect()
+
+            // 처음부터 다 준 경우(200)는 한 번에 끝
+            if (code == 200) {
+
+                break
+
+            }
+
+        } while (total > 0 && pos < total)
+
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 5. 다음 곡 · 이전 곡 미리 받기 (앱 임시 폴더, 하나씩 차례로)
+    //    다음 곡을 누르면 받아 둔 파일로 바로 재생 (유튜브 연결 기다림 없음)
+    // -----------------------------------------------------------
+
+    private const val KEEP = 8                       // 임시 폴더에 남겨 둘 곡 수
+    private val cache = HashMap<String, File>()      // 링크 → 다 받은 파일
+    private val queue = ArrayList<String>()
+    private var running = false
+
+
+    @Synchronized
+    fun cached(link: String): String? {
+
+        val f = cache[link]
+
+        if (f != null && f.exists()) {
+
+            f.setLastModified(System.currentTimeMillis())
+
+            return LocalMedia.urlOf(Uri.fromFile(f).toString())
+
+        }
+
+        return null
+
+    }
+
+
+    @Synchronized
+    fun prefetch(ctx: Context, links: List<String>) {
+
+        for (l in links) {
+
+            if (l.isNotEmpty() && cached(l) == null && !queue.contains(l)) {
+
+                queue.add(l)
+
+            }
+
+        }
+
+        if (!running && queue.isNotEmpty()) {
+
+            running = true
+            Thread { prefetchRun(ctx) }.start()
+
+        }
+
+    }
+
+
+    private fun prefetchRun(ctx: Context) {
+
+        val dir = File(ctx.cacheDir, "yt")
+
+        dir.mkdirs()
+
+        while (true) {
+
+            val link: String
+
+            synchronized(this) {
+
+                if (queue.isEmpty()) {
+
+                    running = false
+
+                    return
+
+                }
+
+                link = queue.removeAt(0)
+
+            }
+
+            val t0 = System.currentTimeMillis()
+
+            try {
+
+                init()
+
+                val info = StreamInfo.getInfo(link)
+                val a = bestAudio(info, false) ?: continue
+                val ext = a.format?.suffix ?: "m4a"
+                val f = File(dir, idOf(link).replace(Regex("[^\\w-]"), "_") + "." + ext)
+                val part = File(dir, f.name + ".part")
+
+                FileOutputStream(part).use { o -> download(a.content, o) {} }
+
+                if (part.renameTo(f)) {
+
+                    synchronized(this) {
+
+                        cache[link] = f
+
+                    }
+
+                    Log.w("유튜브 미리 받기 " + (System.currentTimeMillis() - t0) + "ms " + (f.length() / 1024) + "KB : " + info.name)
+
+                }
+
+            } catch (e: Throwable) {
+
+                Log.w("유튜브 미리 받기 실패 : " + e.message)
+
+            }
+
+            trim(dir)
+
+        }
+
+    }
+
+
+    // 오래된 임시 파일 지우기
+    private fun trim(dir: File) {
+
+        val files = dir.listFiles()?.filter { !it.name.endsWith(".part") }?.sortedByDescending { it.lastModified() } ?: return
+
+        for (f in files.drop(KEEP)) {
+
+            synchronized(this) {
+
+                cache.entries.removeAll { it.value == f }
+
+            }
+
+            f.delete()
+
+        }
+
+    }
+
+
     fun extract(ctx: Context, link: String, title: String, progress: (Int) -> Unit): JSONObject {
 
         var target: Uri? = null
@@ -473,69 +675,7 @@ object YouTube {
 
             }
 
-            out.use { o ->
-
-                var pos = 0L
-                var total = -1L
-                var last = -1
-                val buf = ByteArray(64 * 1024)
-
-                progress(1)
-
-                do {
-
-                    val c = openStream(a.content, pos, pos + CHUNK - 1)
-                    val code = c.responseCode
-
-                    if (code !in 200..299) {
-
-                        c.disconnect()
-                        throw Exception("HTTP " + code)
-
-                    }
-
-                    if (total < 0) {
-
-                        total = c.getHeaderField("Content-Range")?.substringAfter("/")?.toLongOrNull() ?: c.contentLengthLong
-
-                    }
-
-                    c.inputStream.use { s ->
-
-                        var n = s.read(buf)
-
-                        while (n > 0) {
-
-                            o.write(buf, 0, n)
-                            pos += n
-
-                            val pct = if (total > 0) (pos * 100 / total).toInt().coerceIn(1, 100) else 50
-
-                            if (pct != last) {
-
-                                last = pct
-                                progress(pct)
-
-                            }
-
-                            n = s.read(buf)
-
-                        }
-
-                    }
-
-                    c.disconnect()
-
-                    // 처음부터 다 준 경우(200)는 한 번에 끝
-                    if (code == 200) {
-
-                        break
-
-                    }
-
-                } while (total > 0 && pos < total)
-
-            }
+            out.use { o -> download(a.content, o, progress) }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
 

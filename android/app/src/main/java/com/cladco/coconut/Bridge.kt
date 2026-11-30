@@ -215,7 +215,28 @@ class Bridge(private val act: MainActivity) {
 
             }
 
-            "ytCacheGet" -> reply(id, null)
+            // 미리 받아 둔 유튜브 소리
+            "ytCacheGet" -> reply(id, YouTube.cached(args.optString(0)))
+
+            "ytPrefetch" -> {
+
+                val arr = args.optJSONArray(0)
+                val links = ArrayList<String>()
+
+                if (arr != null) {
+
+                    for (n in 0 until arr.length()) {
+
+                        links.add(arr.optString(n))
+
+                    }
+
+                }
+
+                YouTube.prefetch(act.applicationContext, links)
+                reply(id, null)
+
+            }
 
             "radioCheck" -> {
 

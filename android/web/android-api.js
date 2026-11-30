@@ -111,6 +111,7 @@
         ytInfo: ask('ytInfo'),
         ytList: ask('ytList'),
         ytCacheGet: ask('ytCacheGet'),
+        ytPrefetch: send('ytPrefetch'),
         onYtCached: on('yt:cached'),
         ytExtract: ask('ytExtract'),
         onYtProgress: on('yt:progress'),
