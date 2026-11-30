@@ -2628,6 +2628,57 @@ function swapNow(part, newExe, oldExe) {
 }
 
 
+// 켤 때: 인터넷에서 받은 표시(차단 · Zone.Identifier)를 프로그램 폴더의 exe 들에서 지운다
+// (zip 을 받아 풀면 윈도우가 모든 파일에 이 표시를 붙여 "차단 해제" 칸이 생긴다)
+function unblockFolder() {
+
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+
+    if (process.platform !== 'win32' || !exe) {
+
+        return;
+
+    }
+
+    const dir = path.dirname(exe);
+    const files = [exe];
+
+    try {
+
+        for (const n of fs.readdirSync(path.join(dir, 'bin'))) {
+
+            if (/\.exe$/i.test(n)) {
+
+                files.push(path.join(dir, 'bin', n));
+
+            }
+
+        }
+
+    } catch (e) {
+
+        // bin 폴더가 없으면 exe 만
+
+    }
+
+    for (const f of files) {
+
+        try {
+
+            fs.unlinkSync(f + ':Zone.Identifier');
+            writeLog('차단 표시 지움 ' + path.basename(f));
+
+        } catch (e) {
+
+            // 표시가 없거나 지울 수 없으면 그냥 둔다
+
+        }
+
+    }
+
+}
+
+
 // 켤 때: 지난 업데이트에서 남은 .old · .download 파일 지우기
 function cleanUpdateLeftovers() {
 
@@ -2839,7 +2890,7 @@ async function installUpdate(rel, latest) {
         '$ok = $false',
         '$e = ""',
         'for ($i = 0; $i -lt 120; $i++) { Start-Sleep -Milliseconds 500; try { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; $ok = $true; break } catch { $e = $_.Exception.Message } }',
-        'if ($ok) { Remove-Item -LiteralPath $src -Force; L "바꿈" } else { L ("실패 " + $e) }',
+        'if ($ok) { Remove-Item -LiteralPath $src -Force; Unblock-File -LiteralPath $dst; L "바꿈" } else { L ("실패 " + $e) }',
         'if ($ok -and $old -ne $dst) { Remove-Item -LiteralPath $old -Force }',
         'Start-Sleep -Milliseconds 300',
         'if (Test-Path -LiteralPath $dst) { Start-Process -FilePath $dst -WorkingDirectory (Split-Path $dst) } else { Start-Process -FilePath $old }',
@@ -3026,6 +3077,7 @@ app.whenReady().then(() => {
     setTimeout(() => {
 
         cleanUpdateLeftovers();
+        unblockFolder();
         checkUpdate(false);
         updateYtdlp(false);
 
