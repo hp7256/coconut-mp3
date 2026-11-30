@@ -1218,11 +1218,15 @@
         // 최대화로 가로세로 비율이 달라져도 노브는 둥글게 돈다
         const t = 'scale(var(--cx,1),var(--cy,1)) rotate(' + Math.round(deg) + 'deg)';
 
-        k.el.style.transform = t;
-
         if (k.mark) {
 
+            // 표시 점이 있는 노브: 금속 빛 반사는 조명이라 그대로 두고 점만 돈다 (진짜 노브처럼, 흔들림 없음)
+            k.el.style.transform = 'scale(var(--cx,1),var(--cy,1))';
             k.mark.style.transform = t;
+
+        } else {
+
+            k.el.style.transform = t;
 
         }
 
@@ -3479,6 +3483,69 @@
 
             ui.bigTime = mk('span', 'lcd-text mono' + (L.bigTime.hide ? ' hidden' : ''), [L.bigTime.x, L.bigTime.y]);
             ui.bigTime.style.cssText += 'color:#ffb12e;font-size:' + L.bigTime.size + 'px;letter-spacing:2px;text-shadow:0 0 12px rgba(255,160,40,.7)';
+
+            // 라디오일 때: 큰 주파수 숫자 위에서 휠 · 끌기로 주파수 맞추기 (튜닝 노브가 없는 스킨)
+            if (!skin.tuningKnob) {
+
+                const tz = mk('div', 'tunezone', [L.bigTime.x - 10, L.bigTime.y - 4, 320, L.bigTime.size + 14]);
+                let dragX = null;
+                let dragAcc = 0;
+
+                ui.tuneZone = tz;
+                tz.title = '주파수 맞추기: 휠을 굴리거나 좌우로 끌기';
+
+                tz.addEventListener('wheel', (e) => {
+
+                    e.preventDefault();
+                    tune(e.deltaY < 0 ? 1 : -1);
+
+                }, { passive: false });
+
+                tz.addEventListener('pointerdown', (e) => {
+
+                    dragX = e.clientX;
+                    dragAcc = 0;
+                    tz.setPointerCapture(e.pointerId);
+
+                });
+
+                tz.addEventListener('pointermove', (e) => {
+
+                    if (dragX === null) {
+
+                        return;
+
+                    }
+
+                    dragAcc += e.clientX - dragX;
+                    dragX = e.clientX;
+
+                    while (dragAcc >= 10) {
+
+                        dragAcc -= 10;
+                        tune(1);
+
+                    }
+
+                    while (dragAcc <= -10) {
+
+                        dragAcc += 10;
+                        tune(-1);
+
+                    }
+
+                });
+
+                const end = () => {
+
+                    dragX = null;
+
+                };
+
+                tz.addEventListener('pointerup', end);
+                tz.addEventListener('pointercancel', end);
+
+            }
             ui.title = mk('span', 'lcd-text', [L.title.x, L.title.y, L.title.w]);
             ui.title.style.cssText += 'color:#f2f2f2;font-size:' + L.title.size + 'px';
             ui.artist = mk('span', 'lcd-text', [L.artist.x, L.artist.y, 380]);
@@ -3496,9 +3563,10 @@
             const row = mk('div', '', [t.x, t.y, t.w, t.h]);
 
             row.style.cssText += 'display:flex;align-items:center;gap:12px;color:#ececec;font-size:' + t.size + 'px;white-space:nowrap';
-            row.innerHTML = '<svg width="24" height="26" viewBox="0 0 24 26"><path d="M9 20V4l12-3v16" fill="none" stroke="#e6e6e6" stroke-width="2.2"/><ellipse cx="6" cy="20" rx="4" ry="3.2" fill="#e6e6e6"/><ellipse cx="18" cy="17" rx="4" ry="3.2" fill="#e6e6e6"/></svg>';
+            // 음표는 줄어들지 않게 (곡명이 길면 음표가 점처럼 찌그러졌음)
+            row.innerHTML = '<svg width="24" height="26" viewBox="0 0 24 26" style="flex:none"><path d="M9 20V4l12-3v16" fill="none" stroke="#e6e6e6" stroke-width="2.2"/><ellipse cx="6" cy="20" rx="4" ry="3.2" fill="#e6e6e6"/><ellipse cx="18" cy="17" rx="4" ry="3.2" fill="#e6e6e6"/></svg>';
             ui.title = mk('span', '', null, row);
-            ui.title.style.cssText = 'overflow:hidden;text-overflow:ellipsis';
+            ui.title.style.cssText = 'overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0';
             ui.time = mk('span', 'lcd-text mono', [L.time.x, L.time.y, 160]);
             ui.time.style.cssText += 'color:#e2e2e2;font-size:' + L.time.size + 'px';
 
@@ -4420,6 +4488,12 @@
             } else if (ui.time) {
 
                 ui.time.textContent = on ? fmt(pos) + ' / ' + fmt(dur) : '';
+
+            }
+
+            if (ui.tuneZone) {
+
+                ui.tuneZone.classList.toggle('on', on && state.mode === 'radio');
 
             }
 
