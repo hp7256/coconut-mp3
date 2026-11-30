@@ -43,6 +43,13 @@ a:hover{color:#ffd28a}
 .spin{animation:spin 2.2s linear infinite;animation-play-state:paused}
 .spin.on{animation-play-state:running}
 .spin.fast{animation-duration:.4s}
+
+/* 재생목록 자리 턴테이블 (세로 스킨 1) */
+.turntable{background-size:100% 100%;border-radius:10px;overflow:hidden;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6)}
+
+.turntable .lpwrap{pointer-events:none}
+
+.turntable .lp{border-radius:50%}
 @keyframes spin{from{transform:scale(var(--cx,1),var(--cy,1)) rotate(0deg)}to{transform:scale(var(--cx,1),var(--cy,1)) rotate(360deg)}
 }
 

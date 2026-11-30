@@ -4085,6 +4085,25 @@
 
         }
 
+        // 재생목록 자리를 턴테이블로 덮는 스킨: 곡이 나오는 동안 LP 가 돈다 (누르면 큰 재생목록)
+        if (skin.turntable) {
+
+            const T = skin.turntable;
+            const L = T.label;
+
+            ui.turntable = mk('div', 'turntable', T.box);
+            ui.turntable.style.backgroundImage = 'url(' + skin.dir + T.img + ')';
+            ui.turntable.addEventListener('click', () => togglePanel('list'));
+
+            // 비스듬히 본 판이라 라벨은 둥글게 돌리고 겉에서 납작하게 (타원)
+            const w = mk('div', 'lpwrap', [L.cx - T.box[0] - L.rx, L.cy - T.box[1] - L.rx, L.rx * 2, L.rx * 2], ui.turntable);
+
+            w.style.transform = 'scaleY(' + (L.ry / L.rx).toFixed(3) + ')';
+            ui.lp = img(L.img, [0, 0, L.rx * 2, L.rx * 2], 'spin lp', w);
+            ui.reels.push(ui.lp);
+
+        }
+
         ui.listDim = mk('div', 'dim', PL.dim);
         layer = null;
 
@@ -4903,6 +4922,13 @@
             for (const r of ui.reels) {
 
                 r.className = 'spin' + (running || (on && fast) ? ' on' : '') + (fast ? ' fast' : '');
+
+            }
+
+            // 턴테이블은 라디오일 때 숨긴다 (그 자리에 찾은 채널 목록)
+            if (ui.turntable) {
+
+                ui.turntable.classList.toggle('hidden', state.mode === 'radio');
 
             }
 
