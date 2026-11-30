@@ -3715,7 +3715,23 @@
     let coneKick = 0;
 
 
+    // 녹음 시간이 표시창에서 1초마다 바뀌게
+    let recSec = -1;
+
     function frame() {
+
+        if (recorder && !state.msg) {
+
+            const sec = Math.floor((Date.now() - recorder.startedAt) / 1000);
+
+            if (sec !== recSec) {
+
+                recSec = sec;
+                update();
+
+            }
+
+        }
 
         if (skin) {
 
