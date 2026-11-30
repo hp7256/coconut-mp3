@@ -277,3 +277,6 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
 
 .tunezone.on:hover{box-shadow:inset 0 0 0 1px rgba(255,177,46,.35)}
 .knobring{position:absolute;pointer-events:none}
+/* 유튜브 링크 칸: 비어 있으면 회색, 링크가 들어오면 앰버색 */
+input.yt{background:#f3f4f5;transition:background-color .25s}
+input.yt.filled{background:#ffbf47;color:#1a1206;font-weight:600}

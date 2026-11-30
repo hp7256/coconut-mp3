@@ -2187,7 +2187,17 @@
         if (text !== state.url) {
 
             showLink(text);
-            toast('복사한 링크를 넣었습니다 · 링크 재생 또는 음원 추출을 누르세요', 6000);
+
+            if (isYtList(text)) {
+
+                // 유튜브 믹스 · 재생목록은 바로 불러오기 시작 (진행 표시가 곧바로 보이게)
+                playYtList(text);
+
+            } else {
+
+                toast('복사한 링크를 넣었습니다 · 링크 재생 또는 음원 추출을 누르세요', 6000);
+
+            }
 
         }
 
@@ -2212,13 +2222,22 @@
 
     function showSite() {
 
-        if (!ui.site) {
+        if (!ui.url) {
 
             return;
 
         }
 
         const u = (state.url || '').trim();
+
+        ui.url.classList.toggle('filled', isLink(u));
+
+        if (!ui.site) {
+
+            return;
+
+        }
+
         const hit = !isYoutube(u) && isLink(u) ? SITE_NAMES.find((x) => x[0].test(u)) : null;
 
         ui.site.textContent = hit ? hit[1] : '';
@@ -3047,12 +3066,32 @@
         ui.xfill = mk('div', 'xfill', null, ui.xbar);
         ui.xtext = mk('span', 'xtext', null, ui.xbar);
         ui.url.type = 'text';
-        ui.url.placeholder = y.placeholder;
+        // 예제 글자는 보이지 않게: 비어 있으면 회색, 링크가 들어오면 앰버색 (style.css input.yt.filled)
+        ui.url.placeholder = '';
         ui.url.value = state.url;
-        ui.url.style.background = '#f3f4f5';
         ui.url.setAttribute('aria-label', '유튜브 링크');
         // 링크 칸 오른쪽 작은 표시: 어느 사이트 링크인지 (유튜브가 아닐 때만)
         ui.site = mk('span', 'sitechip hidden', [Math.min(y.input[0] + y.input[2], y.clear[0]) - 104, y.input[1] + 4, 96, y.input[3] - 8]);
+
+        // 링크 칸에 붙여넣기: 믹스 · 재생목록이면 바로 불러오기 시작
+        ui.url.addEventListener('paste', () => {
+
+            setTimeout(() => {
+
+                const v = ui.url.value.trim();
+
+                if (isYtList(v)) {
+
+                    lastClip = v;
+                    state.url = v;
+                    showSite();
+                    playYtList(v);
+
+                }
+
+            }, 0);
+
+        });
 
         ui.url.addEventListener('input', () => {
 
