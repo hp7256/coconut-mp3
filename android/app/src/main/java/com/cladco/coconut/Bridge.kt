@@ -303,7 +303,19 @@ class Bridge(private val act: MainActivity) {
 
             }
 
-            "saveRecording" -> reply(id, notYet("녹음은 다음 업데이트에서 됩니다"))
+            // 녹음 (화면이 1초마다 소리를 보내 주면 m4a 로 압축)
+            "recStart" -> reply(id, Recorder.start(act.applicationContext, args.optInt(0, 48000), args.optInt(1, 2), args.optString(2)))
+
+            "recData" -> {
+
+                Recorder.data(args.optString(0))
+                reply(id, null)
+
+            }
+
+            "recStop" -> Recorder.stop(act.applicationContext) { r -> reply(id, r) }
+
+            "saveRecording" -> reply(id, notYet("녹음은 녹음 버튼으로 해 주세요"))
 
             "showMenu" -> {
 

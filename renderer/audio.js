@@ -274,6 +274,109 @@ window.AudioEngine = class AudioEngine {
     }
 
 
+    // 녹음 (안드로이드): 지금 나오는 소리를 16비트 그대로 1초마다 fn(base64) 로 넘긴다
+    // 돌려주는 함수를 부르면 남은 소리를 넘기고 멈춘다
+    recordPcm(fn) {
+
+        if (!this.ctx) {
+
+            return null;
+
+        }
+
+        const ctx = this.ctx;
+        const node = ctx.createScriptProcessor(4096, 2, 2);
+        const mute = ctx.createGain();
+        let parts = [];
+        let size = 0;
+
+        mute.gain.value = 0;
+
+        const flush = () => {
+
+            if (size === 0) {
+
+                return;
+
+            }
+
+            const all = new Int16Array(size);
+            let p = 0;
+
+            for (const a of parts) {
+
+                all.set(a, p);
+                p += a.length;
+
+            }
+
+            parts = [];
+            size = 0;
+
+            // 바이트 → base64 (조금씩 나눠서)
+            const bytes = new Uint8Array(all.buffer);
+            let bin = '';
+
+            for (let i = 0; i < bytes.length; i += 32768) {
+
+                bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+
+            }
+
+            fn(btoa(bin));
+
+        };
+
+        node.onaudioprocess = (e) => {
+
+            const L = e.inputBuffer.getChannelData(0);
+            const R = e.inputBuffer.numberOfChannels > 1 ? e.inputBuffer.getChannelData(1) : L;
+            const out = new Int16Array(L.length * 2);
+
+            for (let i = 0; i < L.length; i++) {
+
+                out[i * 2] = Math.max(-1, Math.min(1, L[i])) * 32767;
+                out[i * 2 + 1] = Math.max(-1, Math.min(1, R[i])) * 32767;
+
+            }
+
+            parts.push(out);
+            size += out.length;
+
+            if (size >= ctx.sampleRate * 2) {
+
+                flush();
+
+            }
+
+        };
+
+        this.master.connect(node);
+        node.connect(mute);
+        mute.connect(ctx.destination);
+
+        return () => {
+
+            flush();
+            node.onaudioprocess = null;
+
+            try {
+
+                this.master.disconnect(node);
+                node.disconnect();
+                mute.disconnect();
+
+            } catch (e) {
+
+                // 이미 끊긴 경우
+
+            }
+
+        };
+
+    }
+
+
     // VU 레벨 (0~1), 바늘이 실제 계기처럼 천천히 내려오게 한다
     levels() {
 

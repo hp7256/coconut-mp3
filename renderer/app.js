@@ -612,6 +612,36 @@
     }
 
 
+    // 오래 걸리는 일 (유튜브 재생목록 · 믹스 불러오기 등): 화면 가운데에 돌아가는 표시
+    // busy('글자') 로 보이고, busy(null) 로 숨긴다
+    let busyEl = null;
+
+
+    function busy(text) {
+
+        if (!busyEl) {
+
+            busyEl = document.createElement('div');
+            busyEl.className = 'busy off';
+            busyEl.innerHTML = '<div class="busyreel"></div><div class="busytext"></div>';
+            document.body.appendChild(busyEl);
+
+        }
+
+        if (text) {
+
+            busyEl.querySelector('.busytext').textContent = text;
+            busyEl.classList.remove('off');
+
+        } else {
+
+            busyEl.classList.add('off');
+
+        }
+
+    }
+
+
     function toast(text, ms) {
 
         state.msg = text;
@@ -1297,6 +1327,8 @@
         const t = state.files[state.current];
         const my = ++playSeq;
 
+        busy(null);
+
         if (state.mode === 'radio') {
 
             state.mode = t.type === 'YT' ? 'yt' : 'mp3';
@@ -1375,11 +1407,18 @@
             if (!ready) {
 
                 toast('유튜브 연결 중...', 20000);
+                busy('유튜브 연결 중...');
 
             }
 
             const tInfo = Date.now();
             const info = await getYtInfo(t.link);
+
+            if (my === playSeq) {
+
+                busy(null);
+
+            }
 
             ytTiming = { ready: ready, info: Date.now() - tInfo, start: Date.now() };
 
@@ -2536,6 +2575,15 @@
 
         }
 
+        // 안드로이드: 소리를 앱에 보내 m4a 로 저장
+        if (api.recStart) {
+
+            recordToApp();
+
+            return;
+
+        }
+
         const stream = engine.recordStream();
 
         if (!stream) {
@@ -2586,6 +2634,67 @@
         };
 
         recorder.start(1000);
+        update();
+
+    }
+
+
+    async function recordToApp() {
+
+        if (!engine.ctx || engine.el.paused) {
+
+            toast('먼저 소리를 재생하세요');
+
+            return;
+
+        }
+
+        const st = state.mode === 'radio' ? currentStation() : null;
+        const t = state.files[state.current];
+        const label = st ? st.name : (t ? t.name.replace(/\.(mp3|m4a)$/i, '') : '');
+        const r = await api.recStart(engine.ctx.sampleRate, 2, label);
+
+        if (!r || !r.ok) {
+
+            toast(r ? r.error : '녹음을 시작하지 못했습니다', 6000);
+
+            return;
+
+        }
+
+        const stopPcm = engine.recordPcm((b64) => api.recData(b64));
+
+        recorder = {
+
+            startedAt: Date.now(),
+
+            stop: async () => {
+
+                stopPcm();
+                recorder = null;
+                update();
+                busy('녹음 파일 저장 중...');
+
+                const s = await api.recStop();
+
+                busy(null);
+
+                if (s && s.ok) {
+
+                    addTracks([s]);
+                    toast('녹음 저장 (음악/cocoNut): ' + s.name, 6000);
+
+                } else {
+
+                    toast(s ? s.error : '녹음 저장 실패', 6000);
+
+                }
+
+            }
+
+        };
+
+        toast('● 녹음 시작 · 녹음 버튼을 다시 누르면 저장', 3000);
         update();
 
     }
@@ -2742,8 +2851,11 @@
     async function playYtList(link) {
 
         toast('유튜브 재생목록 불러오는 중...', 60000);
+        busy('유튜브 재생목록 불러오는 중...');
 
         const r = await api.ytList(link);
+
+        busy(null);
 
         if (!r.ok) {
 
