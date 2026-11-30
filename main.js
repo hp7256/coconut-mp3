@@ -2464,6 +2464,20 @@ function compareVersion(a, b) {
 }
 
 
+// 릴리스 설명의 마크다운 기호(## ** ` 등)를 빼고, "받는 법" 줄은 숨긴다 (업데이트 창에 보일 글)
+function plainNotes(md) {
+
+    return String(md || '')
+        .split(/\r?\n/)
+        .filter((l) => !/^\s*#\s/.test(l) && !/^\s*##\s/.test(l) && !/받는 법/.test(l))
+        .map((l) => l.replace(/^\s*#{1,6}\s*/, '').replace(/\*\*/g, '').replace(/`/g, '').replace(/^\s*[-*]\s+/, '• '))
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+}
+
+
 async function checkUpdate(manual) {
 
     let rel = null;
@@ -2528,7 +2542,7 @@ async function checkUpdate(manual) {
         type: 'info',
         title: '새 버전',
         message: 'cocoNut MP3 새 버전 ' + latest + ' 이(가) 나왔습니다.',
-        detail: '지금 버전: ' + current + '\n\n' + String(rel.body || '').slice(0, 600),
+        detail: '지금 버전: ' + current + '\n\n' + plainNotes(rel.body).slice(0, 600),
         buttons: ['지금 업데이트', '나중에', '이 버전 건너뛰기'],
         defaultId: 0,
         cancelId: 1
@@ -2807,45 +2821,90 @@ async function installUpdate(rel, latest) {
 
     }
 
-    // 2) 이름을 못 바꾸면: 프로그램이 끝나기를 기다렸다가 PowerShell 이 바꾸고 다시 켠다 (결과는 log.txt 에)
+    // 2) 이름을 못 바꾸면 (portable 실행기가 exe 를 잡고 있음):
+    //    프로그램과 실행기가 끝나기를 기다렸다가 PowerShell 도우미가 파일을 바꾸고 다시 켠다.
+    //    도우미는 WMI 로 띄운다 - 이 프로그램의 자식이 아니어야 실행기와 함께 꺼지지 않고,
+    //    실행기도 도우미가 끝나기를 기다리지 않는다. 진행 상황은 log.txt 에 남긴다.
     const q = (v) => "'" + String(v).replace(/'/g, "''") + "'";
     const logFile = path.join(app.getPath('userData'), 'log.txt');
     const ps = [
         '$ErrorActionPreference = "SilentlyContinue"',
         '$log = ' + q(logFile),
-        'function L($t) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString("s") + " 업데이트(PS) " + $t) -Encoding UTF8 }',
-        'foreach ($id in @(' + process.pid + ', ' + process.ppid + ')) { Wait-Process -Id $id -Timeout 30 }',
-        'Start-Sleep -Milliseconds 700',
+        'function L($t) { Add-Content -LiteralPath $log -Value ((Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") + " 업데이트(도우미) " + $t) -Encoding UTF8 }',
         '$src = ' + q(part),
         '$dst = ' + q(newExe),
         '$old = ' + q(oldExe),
+        'L "시작"',
+        'Wait-Process -Id ' + process.pid + ' -Timeout 20',
         '$ok = $false',
-        'for ($i = 0; $i -lt 30; $i++) { try { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; $ok = $true; break } catch { $e = $_.Exception.Message; Start-Sleep 1 } }',
+        '$e = ""',
+        'for ($i = 0; $i -lt 120; $i++) { Start-Sleep -Milliseconds 500; try { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; $ok = $true; break } catch { $e = $_.Exception.Message } }',
         'if ($ok) { Remove-Item -LiteralPath $src -Force; L "바꿈" } else { L ("실패 " + $e) }',
         'if ($ok -and $old -ne $dst) { Remove-Item -LiteralPath $old -Force }',
-        'if (Test-Path -LiteralPath $dst) { Start-Process -FilePath $dst } else { Start-Process -FilePath $old }'
+        'Start-Sleep -Milliseconds 300',
+        'if (Test-Path -LiteralPath $dst) { Start-Process -FilePath $dst -WorkingDirectory (Split-Path $dst) } else { Start-Process -FilePath $old }',
+        'L "다시 켬"'
     ].join('\r\n');
 
-    const encoded = Buffer.from(ps, 'utf16le').toString('base64');
+    const inner = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand ' + Buffer.from(ps, 'utf16le').toString('base64');
 
-    try {
+    // 바깥 PowerShell: WMI 로 도우미를 띄우고 바로 끝난다 (창 숨김)
+    const outer = [
+        '$si = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly',
+        '$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = ' + q(inner) + '; ProcessStartupInformation = $si }',
+        'exit [int]$r.ReturnValue'
+    ].join('\r\n');
 
-        const p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], {
-            detached: true,
-            stdio: 'ignore',
-            windowsHide: true
-        });
+    const launched = await new Promise((resolve) => {
+
+        let p = null;
+
+        try {
+
+            p = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(outer, 'utf16le').toString('base64')], { windowsHide: true });
+
+        } catch (e) {
+
+            writeLog('업데이트 도우미 실행 실패 ' + e.message);
+            resolve(false);
+            return;
+
+        }
+
+        const timer = setTimeout(() => {
+
+            writeLog('업데이트 도우미 실행 시간 초과');
+            resolve(false);
+
+        }, 20000);
 
         p.on('error', (e) => {
 
-            writeLog('업데이트 바꾸기 실패 ' + e.message);
+            clearTimeout(timer);
+            writeLog('업데이트 도우미 실행 실패 ' + e.message);
+            resolve(false);
 
         });
-        p.unref();
 
-    } catch (e) {
+        p.on('close', (code) => {
 
-        writeLog('업데이트 바꾸기 실패 ' + e.message);
+            clearTimeout(timer);
+            writeLog('업데이트 도우미 띄움 (' + code + ')');
+            resolve(code === 0);
+
+        });
+
+    });
+
+    if (!launched) {
+
+        updMsg('');
+        dialog.showMessageBox(win, {
+            type: 'warning',
+            title: '업데이트',
+            message: '새 버전은 받았지만 저절로 바꾸지 못했습니다.',
+            detail: '프로그램을 끈 뒤, 같은 폴더의\n' + path.basename(part) + '\n파일 이름을 ' + path.basename(newExe) + ' 로 바꿔 주세요 (예전 파일은 지움).'
+        });
         shell.showItemInFolder(part);
         return;
 
