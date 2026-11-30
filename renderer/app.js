@@ -3457,12 +3457,30 @@
             ui.cover.alt = '';
             ui.cover.draggable = false;
 
-            // 사진을 넣기 전에만 보이는 안내 글자
-            const hint = document.createElement('span');
+            // 스킨 그림의 앨범 자리를 덮는 기본 사진 (있을 때만)
+            if (skin.artImg) {
 
-            hint.className = 'arthint';
-            hint.textContent = '더블클릭하여 사진 넣기';
-            box.appendChild(hint);
+                const def = mk('img', 'artdef', [0, 0, skin.art[2], skin.art[3]], box);
+
+                def.src = skin.dir + skin.artImg;
+                def.alt = '';
+                def.draggable = false;
+                box.insertBefore(def, ui.cover);
+
+            }
+
+            // 오른쪽 위 작은 사진기 버튼: 누르면 사진 바꾸기 (휴대폰은 두 번 누르기를 잘 모르므로)
+            if (skin.artButton) {
+
+                const a = skin.art;
+                const cam = mk('button', 'artcam', [a[0] + a[2] - 54, a[1] + 8, 46, 46]);
+
+                cam.type = 'button';
+                cam.setAttribute('aria-label', '앨범 사진 바꾸기');
+                cam.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>';
+                cam.addEventListener('click', pickCover);
+
+            }
 
             // 더블클릭: 사진 바꾸기 · 오른쪽 버튼: 원래 사진
             box.addEventListener('dblclick', pickCover);
