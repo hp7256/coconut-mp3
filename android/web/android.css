@@ -71,6 +71,6 @@ body.portrait .row .nm{white-space:normal;display:-webkit-box;-webkit-line-clamp
 /* 세로 화면 링크 상자: ✕ 크게, 붙여넣기 · 링크 재생 글자도 조금 크게 */
 body.portrait .hs.ytb.joined[aria-label="링크 지우기"] svg{transform:scale(1.9)}
 
-body.portrait .hs.ytb.joined{font-size:21px;flex-direction:column;gap:8px}
+body.portrait .hs.ytb.joined{font-size:22px;line-height:1.25;text-align:center}
 
 body.portrait .hs.ytb.joined svg{transform:scale(1.4)}

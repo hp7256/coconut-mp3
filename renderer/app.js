@@ -3815,7 +3815,7 @@
             // 링크 칸 · ✕ · 붙여넣기를 한 상자로: 바깥 테 하나, 버튼 모서리는 각지게
             if (y.joined) {
 
-                const right = y.paste ? y.paste[0] + y.paste[2] : y.clear[0] + y.clear[2];
+                const right = Math.max(...[y.clear, y.paste, y.play].filter(Boolean).map((b) => b[0] + b[2]));
 
                 mk('div', 'ytjoin', [y.input[0], y.input[1], right - y.input[0], y.input[3]]);
                 ui.url.classList.add('joined');
@@ -3837,6 +3837,20 @@
             }
 
             ytPlay.innerHTML = icon('play') + '<span>링크 재생</span>';
+
+            // 두 줄 링크 상자: 버튼은 아이콘 없이 글자를 두 자씩 위아래로 (좁게)
+            if (y.joined && y.lines > 1) {
+
+                ytPlay.innerHTML = '<span>링크<br>재생</span>';
+
+                if (pb) {
+
+                    pb.innerHTML = '<span>붙여<br>넣기</span>';
+
+                }
+
+            }
+
             if (ytExt) {
 
                 ytExt.classList.add('ytb', 'ext');
