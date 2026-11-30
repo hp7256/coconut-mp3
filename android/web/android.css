@@ -58,9 +58,7 @@ body.portrait .biglist .pbtn{width:68px;height:60px;border-radius:9px}
 
 body.portrait .biglist .pbtn svg{transform:scale(2)}
 
-/* 세로 화면: 재생목록 큰 창 제목을 크게 + cocoNut MP3 */
-body.portrait .biglist .bighead > span:first-child{font-size:30px !important;line-height:1.1;display:flex;flex-direction:column}
-
-body.portrait .biglist .bighead > span:first-child::before{content:'cocoNut MP3';font:700 17px 'Segoe UI',sans-serif;color:#ffb547;letter-spacing:1px;text-shadow:0 0 8px rgba(255,160,40,.6)}
+/* 세로 화면: 재생목록 큰 창 제목을 크게 (cocoNut MP3 는 맨 위 제목에) */
+body.portrait .biglist .bighead > span:first-child{font-size:30px !important;line-height:1.1}
 
 body.portrait .biglist .bighead > span:nth-child(2){font-size:22px !important;align-self:flex-end;padding-bottom:4px}
