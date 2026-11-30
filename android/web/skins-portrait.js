@@ -46,7 +46,7 @@ window.SKINS.p1 = {
         AM: [236, 266, 113, 35]
     },
     dial: { box: [370, 192, 501, 116], fm0: 438, fmStep: 19.125, ox: 404, k: 0.4873 },
-    tuningKnob: { img: 'knobT.png', x: 231, y: 1202, s: 101 },
+    tuningKnob: { img: 'knobT.png', x: 231, y: 1202, s: 101, zero: 0 },
     volumeKnob: { img: 'knobV.png', x: 580, y: 1202, s: 101 },
     art: [40, 673, 318, 320],
     yt: {
@@ -144,7 +144,7 @@ window.SKINS.p2 = {
     freq: { box: [370, 1271, 235, 40] },
     tuneDown: [377, 1328, 81, 42],
     tuneUp: [517, 1328, 86, 42],
-    tuningKnob: { img: 'knobT.png', x: 208, y: 1265, s: 104 },
+    tuningKnob: { img: 'knobT.png', x: 208, y: 1265, s: 104, zero: 0 },
     volumeKnob: { img: 'knobV.png', x: 370, y: 1452, s: 200 },
     reels: [
         { img: 'reelL.png', x: 174, y: 847, s: 86 },

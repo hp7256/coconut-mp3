@@ -4305,7 +4305,10 @@
             // 한 칸에 12도. 표시가 그림에 있는 노브(스킨 2)는 원래 3시를 보고 있어서 12시로 돌려 놓는다
             const steps = state.band === 'FM' ? Math.round((state.fm - 88) * 10) : Math.round((state.am - 531) / 9);
 
-            rotate(ui.tKnob, steps * 12 - (skin.tuningKnob.mark ? 0 : 90));
+            // zero: 그림이 처음부터 바로 서 있는 노브는 보정하지 않는다 (안드로이드 세로 스킨)
+            const zero = skin.tuningKnob.zero !== undefined ? skin.tuningKnob.zero : (skin.tuningKnob.mark ? 0 : 90);
+
+            rotate(ui.tKnob, steps * 12 - zero);
 
         }
 
