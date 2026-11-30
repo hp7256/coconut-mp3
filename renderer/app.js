@@ -602,6 +602,7 @@
             folder: '<svg width="20" height="17" viewBox="0 0 18 15"><path d="M1 2h6l2 2h8v10H1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
             list: '<svg width="18" height="15" viewBox="0 0 16 14"><path d="M5 2h10M5 7h10M5 12h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="1.5" cy="2" r="1.3" fill="currentColor"/><circle cx="1.5" cy="7" r="1.3" fill="currentColor"/><circle cx="1.5" cy="12" r="1.3" fill="currentColor"/></svg>',
             plus: '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+            trashall: '<svg width="17" height="17" viewBox="0 0 17 17"><path d="M2 4h13M6 4V2h5v2M4 4l1 12h7l1-12" fill="none" stroke="#ff8a5c" stroke-width="1.8" stroke-linejoin="round"/><path d="M6.6 7.4l3.8 5.2M10.4 7.4l-3.8 5.2" stroke="#ff8a5c" stroke-width="1.7" stroke-linecap="round"/></svg>',
             trash: '<svg width="15" height="17" viewBox="0 0 15 17"><path d="M1 4h13M5 4V2h5v2M3 4l1 12h7l1-12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>',
             close: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
             play: '<svg width="14" height="16" viewBox="0 0 14 16"><path d="M1 1l12 7-12 7z" fill="#fff4d6"/></svg>'
@@ -2119,6 +2120,58 @@
     // 목록에서 고른 곡들 (재생 중인 곡과 따로) · Ctrl = 하나씩 더하기, Shift = 범위
     const picks = new Set();
     let pickAnchor = -1;
+
+
+    // 재생목록 전체 삭제: 한 번 누르면 확인, 3초 안에 한 번 더 누르면 지운다
+    let clearArm = 0;
+
+
+    function clearAll(btn) {
+
+        if (state.mode === 'radio') {
+
+            toast('라디오 채널 목록은 휴지통으로 하나씩 지워 주세요', 3000);
+
+            return;
+
+        }
+
+        if (state.files.length === 0) {
+
+            toast('재생목록이 비어 있습니다', 2000);
+
+            return;
+
+        }
+
+        if (Date.now() - clearArm > 3000) {
+
+            clearArm = Date.now();
+            btn.classList.add('on');
+            toast('한 번 더 누르면 재생목록 전체(' + state.files.length + '곡)를 지웁니다', 3000);
+
+            setTimeout(() => btn.classList.remove('on'), 3000);
+
+            return;
+
+        }
+
+        const n = state.files.length;
+
+        clearArm = 0;
+        btn.classList.remove('on');
+        playSeq++;
+        engine.stop();
+        state.deck = 'stop';
+        state.files = [];
+        state.current = 0;
+        picks.clear();
+        renderList();
+        update();
+        save();
+        toast(n + '곡을 모두 지웠습니다 (휴대폰의 파일은 그대로)', 3000);
+
+    }
 
 
     function deleteCurrent() {
@@ -3976,6 +4029,16 @@
 
         btns.style.cssText = 'display:flex;gap:6px';
         buildPlButtons({ boxes: [null, null, null, null] }, btns);
+
+        // 재생목록 전체 삭제 (실수로 지우지 않게 두 번 눌러야 지운다)
+        const all = mk('button', 'pbtn', null, btns);
+
+        all.type = 'button';
+        all.style.position = 'relative';
+        all.innerHTML = icon('trashall');
+        all.title = '재생목록 전체 삭제';
+        all.setAttribute('aria-label', '재생목록 전체 삭제');
+        all.addEventListener('click', () => clearAll(all));
 
         const close = mk('button', 'pbtn', null, btns);
 

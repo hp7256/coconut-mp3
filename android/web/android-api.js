@@ -339,7 +339,6 @@
     // 화면 코드는 마우스(누르기 · 끌기 · 오른쪽 버튼 · 더블클릭) 기준이라
     // 손가락 동작을 같은 마우스 신호로 바꿔 보낸다.
     //   누르고 끌기  → mousedown · mousemove · mouseup (다이얼, 스크롤바)
-    //   길게 누르기  → contextmenu (PC 의 오른쪽 버튼 메뉴)
     //   두 번 톡톡   → dblclick (재생목록 곡 재생, 앨범 사진 바꾸기)
     // -----------------------------------------------------------
 
@@ -349,7 +348,6 @@
     let start = null;
     let lastTap = { t: 0, el: null };
 
-    const LONG_MS = 600;
     const MOVE_PX = 12;
 
 
@@ -395,18 +393,8 @@
         longFired = false;
         mouse('mousedown', e.target, t);
 
+        // 길게 누르기 메뉴는 쓰지 않는다 (메뉴는 ≡ 버튼으로)
         clearTimeout(longTimer);
-
-        longTimer = setTimeout(() => {
-
-            if (start && !start.moved) {
-
-                longFired = true;
-                mouse('contextmenu', start.el, { clientX: start.x, clientY: start.y, screenX: start.x, screenY: start.y }, 2);
-
-            }
-
-        }, LONG_MS);
 
     }, { capture: true, passive: true });
 
@@ -486,6 +474,16 @@
 
     // 브라우저가 터치 뒤에 스스로 만드는 마우스 신호는 막는다 (위에서 이미 보냈으므로 두 번 되지 않게)
     function blockNative(e) {
+
+        // 휴대폰에는 오른쪽 버튼이 없다: 길게 누르기 메뉴는 글자 칸(붙여넣기)에서만
+        if (e.type === 'contextmenu' && e.target.tagName !== 'INPUT') {
+
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            return;
+
+        }
 
         if (e.isTrusted && Date.now() - lastTouch < 800) {
 
