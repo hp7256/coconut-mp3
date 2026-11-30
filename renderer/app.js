@@ -473,6 +473,21 @@
 
         }
 
+        // 안드로이드: 이름 묻기 · 저장 폴더(음악/cocoNut/재생목록)는 앱 쪽이 맡는다
+        if (api.android) {
+
+            const r = await api.plSave(state.files.map((f) => ({ name: f.name, type: f.type, path: f.path, link: f.link, len: f.len })));
+
+            if (r) {
+
+                toast(r.ok ? '재생목록 "' + r.name + '" 저장 (' + r.count + '곡)' : r.error, 5000);
+
+            }
+
+            return;
+
+        }
+
         // 폴더는 묻지 않고 이름만: 내 음악\cocoNut\재생목록 에 저장 (같은 이름이면 덮어씀)
         const name = await askName('재생목록 이름 (내 음악\\cocoNut\\재생목록 에 저장, 같은 이름이면 덮어씁니다)', '내 재생목록', '저장');
 
@@ -496,6 +511,15 @@
 
 
     async function loadPlaylist() {
+
+        // 안드로이드: 목록 고르기는 앱 쪽 창이 맡는다
+        if (api.android) {
+
+            applyPlaylist(await api.plLoad());
+
+            return;
+
+        }
 
         const list = await api.plList();
 
