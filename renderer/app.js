@@ -3469,22 +3469,6 @@
 
             }
 
-            // 한 번 누르면 안내 글자를 잠깐 보인다 (툴팁처럼)
-            const tip = document.createElement('span');
-            let tipTimer = 0;
-
-            tip.className = 'arthint';
-            tip.textContent = '더블클릭하여 사진 넣기';
-            box.appendChild(tip);
-
-            box.addEventListener('click', () => {
-
-                tip.classList.add('show');
-                clearTimeout(tipTimer);
-                tipTimer = setTimeout(() => tip.classList.remove('show'), 2000);
-
-            });
-
             // 더블클릭: 사진 바꾸기 · 오른쪽 버튼: 원래 사진
             box.addEventListener('dblclick', pickCover);
 

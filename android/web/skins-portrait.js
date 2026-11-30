@@ -49,7 +49,7 @@ window.SKINS.p1 = {
     dial: { box: [370, 192, 501, 116], fm0: 438, fmStep: 19.125, ox: 404, k: 0.4873 },
     tuningKnob: { img: 'knobT.png', x: 222, y: 1187, s: 119, zero: 0 },
     volumeKnob: { img: 'knobV.png', x: 571, y: 1187, s: 119 },
-    art: [40, 673, 318, 320],
+    art: [31, 668, 334, 328],         // 검은 테두리까지 덮는다 (둥근 모서리는 android.css)
     artImg: 'art.webp',               // 앨범 칸 기본 사진 (사진을 넣으면 그 사진이 덮는다)
     yt: {
         input: [236, 533, 398, 100],      // 링크 칸(두 줄) 끝에 ✕ · 붙여넣기 · 링크 재생을 차례로 붙인다 (joined)

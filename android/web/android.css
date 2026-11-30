@@ -81,3 +81,6 @@ body.portrait .ytjoin{border-radius:14px}
 body.portrait input.yt.joined,body.portrait textarea.yt.joined{border-radius:14px}
 
 body.portrait .hs.ytb.joined[aria-label="링크 재생"]{border-radius:0 14px 14px 0}
+
+/* LP 스킨 앨범 칸: 테두리 여백 없이 사진만, 둥근 모서리 */
+body.portrait .artbox{border-radius:12px}
