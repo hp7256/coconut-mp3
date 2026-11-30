@@ -1,14 +1,21 @@
 package com.cladco.coconut
 
 import android.app.AlertDialog
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.JavascriptInterface
+import android.widget.EditText
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -34,7 +41,6 @@ class Bridge(private val act: MainActivity) {
         const val PICK_FILES = 11
         const val PICK_FOLDER = 12
         const val PICK_COVER = 13
-        const val PL_SAVE = 14
         const val PL_LOAD = 15
 
     }
@@ -157,25 +163,11 @@ class Bridge(private val act: MainActivity) {
             "plSave" -> {
 
                 plItems = args.optJSONArray(0)
-
-                val i = Intent(Intent.ACTION_CREATE_DOCUMENT)
-
-                i.addCategory(Intent.CATEGORY_OPENABLE)
-                i.type = "audio/x-mpegurl"
-                i.putExtra(Intent.EXTRA_TITLE, "내 재생목록.m3u8")
-                ask(PL_SAVE, id, i)
+                askPlName(id)
 
             }
 
-            "plLoad" -> {
-
-                val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
-
-                i.addCategory(Intent.CATEGORY_OPENABLE)
-                i.type = "*/*"
-                ask(PL_LOAD, id, i)
-
-            }
+            "plLoad" -> pickPlaylist(id)
 
             "coverPick" -> {
 
@@ -504,8 +496,6 @@ class Bridge(private val act: MainActivity) {
 
             }
 
-            PL_SAVE -> reply(id, savePlaylist(data.data!!))
-
             PL_LOAD -> reply(id, loadPlaylist(data.data!!))
 
         }
@@ -657,10 +647,217 @@ class Bridge(private val act: MainActivity) {
 
 
     // -----------------------------------------------------------
+    // 재생목록은 늘 한 폴더에: 음악(Music)/cocoNut/재생목록
+    // -----------------------------------------------------------
+
+    private val PL_DIR = Environment.DIRECTORY_MUSIC + "/cocoNut/재생목록"
+
+
+    // 저장: 이름만 묻고 정해진 폴더에 바로 저장
+    private fun askPlName(id: Int) {
+
+        val box = EditText(act)
+
+        box.setSingleLine()
+        box.setText("내 재생목록")
+        box.selectAll()
+
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("재생목록 저장 (음악/cocoNut/재생목록)")
+            .setView(box)
+            .setPositiveButton("저장") { _, _ ->
+
+                val name = box.text.toString().replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), " ").trim().take(80)
+
+                reply(id, savePlaylistTo(if (name.isEmpty()) "내 재생목록" else name))
+
+            }
+            .setNegativeButton("취소") { _, _ -> reply(id, null) }
+            .setOnCancelListener { reply(id, null) }
+            .show()
+
+    }
+
+
+    private fun savePlaylistTo(name: String): JSONObject {
+
+        try {
+
+            val u = plTarget("$name.m3u8")
+
+            return savePlaylist(u, name)
+
+        } catch (e: Exception) {
+
+            Log.w("재생목록 저장 실패: " + e.message)
+
+            return JSONObject().put("ok", false).put("error", "저장하지 못했습니다: " + e.message)
+
+        }
+
+    }
+
+
+    // 같은 이름이 있으면 그 파일에 덮어쓰고, 없으면 새로 만든다
+    private fun plTarget(file: String): Uri {
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+
+            val dir = plOldDir()
+
+            dir.mkdirs()
+
+            return Uri.fromFile(File(dir, file))
+
+        }
+
+        for ((n, u) in plList()) {
+
+            if (n == file) {
+
+                return u
+
+            }
+
+        }
+
+        val v = ContentValues()
+
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, file)
+        v.put(MediaStore.MediaColumns.MIME_TYPE, "audio/x-mpegurl")
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, PL_DIR)
+
+        return act.contentResolver.insert(MediaStore.Files.getContentUri("external"), v) ?: throw Exception("저장할 곳을 만들지 못했습니다")
+
+    }
+
+
+    // 안드로이드 9 이하: 앱 전용 음악 폴더 안
+    private fun plOldDir(): File {
+
+        return File(act.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "cocoNut/재생목록")
+
+    }
+
+
+    // 폴더 안의 재생목록 (이름, 주소). 최근 것부터
+    private fun plList(): List<Pair<String, Uri>> {
+
+        val out = ArrayList<Pair<String, Uri>>()
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+
+            val files = plOldDir().listFiles() ?: return out
+
+            for (f in files.sortedByDescending { it.lastModified() }) {
+
+                if (f.name.endsWith(".m3u8", true) || f.name.endsWith(".m3u", true)) {
+
+                    out.add(Pair(f.name, Uri.fromFile(f)))
+
+                }
+
+            }
+
+            return out
+
+        }
+
+        try {
+
+            val base = MediaStore.Files.getContentUri("external")
+            val cols = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME)
+            val where = MediaStore.MediaColumns.RELATIVE_PATH + "=?"
+
+            act.contentResolver.query(base, cols, where, arrayOf("$PL_DIR/"), MediaStore.MediaColumns.DATE_MODIFIED + " DESC")?.use { c ->
+
+                while (c.moveToNext()) {
+
+                    val n = c.getString(1) ?: continue
+
+                    if (n.endsWith(".m3u8", true) || n.endsWith(".m3u", true)) {
+
+                        out.add(Pair(n, ContentUris.withAppendedId(base, c.getLong(0))))
+
+                    }
+
+                }
+
+            }
+
+        } catch (e: Exception) {
+
+            Log.w("재생목록 폴더 읽기 실패: " + e.message)
+
+        }
+
+        return out
+
+    }
+
+
+    // 불러오기: 정해진 폴더의 목록을 보여 준다. 맨 끝은 다른 곳에서 찾기
+    private fun pickPlaylist(id: Int) {
+
+        val list = plList()
+
+        if (list.isEmpty()) {
+
+            Toast.makeText(act, "음악/cocoNut/재생목록 에 저장된 재생목록이 없습니다", Toast.LENGTH_LONG).show()
+            plPicker(id)
+
+            return
+
+        }
+
+        val labels = list.map { it.first.substringBeforeLast('.') }.toMutableList()
+
+        labels.add("다른 곳에서 찾기...")
+
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("재생목록 불러오기")
+            .setItems(labels.toTypedArray()) { _, which ->
+
+                if (which < list.size) {
+
+                    reply(id, loadPlaylist(list[which].second))
+
+                } else {
+
+                    plPicker(id)
+
+                }
+
+            }
+            .setOnCancelListener { reply(id, null) }
+            .show()
+
+    }
+
+
+    private fun plPicker(id: Int) {
+
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+
+        i.addCategory(Intent.CATEGORY_OPENABLE)
+        i.type = "*/*"
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
+            i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:$PL_DIR"))
+
+        }
+
+        ask(PL_LOAD, id, i)
+
+    }
+
+
+    // -----------------------------------------------------------
     // 재생목록 (M3U8): PC 버전과 같은 모양으로 저장 · 읽기
     // -----------------------------------------------------------
 
-    private fun savePlaylist(u: Uri): JSONObject {
+    private fun savePlaylist(u: Uri, name: String): JSONObject {
 
         val items = plItems ?: JSONArray()
         val lines = ArrayList<String>()
@@ -703,7 +900,7 @@ class Bridge(private val act: MainActivity) {
 
         return JSONObject()
             .put("ok", true)
-            .put("name", nameOf(u).substringBeforeLast('.'))
+            .put("name", name)
             .put("count", (lines.size - 1) / 2)
 
     }
