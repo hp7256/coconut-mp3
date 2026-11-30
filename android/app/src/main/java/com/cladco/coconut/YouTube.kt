@@ -265,6 +265,47 @@ object YouTube {
     }
 
 
+    private class Sized(s: java.io.InputStream, private var left: Long) : java.io.FilterInputStream(s) {
+
+        override fun available(): Int {
+
+            return if (left < 0) Int.MAX_VALUE else minOf(left, Int.MAX_VALUE.toLong()).toInt()
+
+        }
+
+
+        override fun read(): Int {
+
+            val b = super.read()
+
+            if (b >= 0 && left > 0) {
+
+                left--
+
+            }
+
+            return b
+
+        }
+
+
+        override fun read(b: ByteArray, off: Int, n: Int): Int {
+
+            val k = super.read(b, off, n)
+
+            if (k > 0 && left > 0) {
+
+                left = maxOf(0L, left - k)
+
+            }
+
+            return k
+
+        }
+
+    }
+
+
     fun serve(u: String?, headers: Map<String, String>): WebResourceResponse {
 
         if (u.isNullOrEmpty()) {
@@ -315,15 +356,18 @@ object YouTube {
 
             }
 
+            // 안드로이드 화면 엔진이 길이를 available() 로 읽으므로 받은 길이를 알려 주는 통로로 감싼다
+            val body = Sized(c.inputStream, len?.toLongOrNull() ?: -1L)
+
             if (code == 206 && cr != null) {
 
                 out["Content-Range"] = cr
 
-                return WebResourceResponse(mime, null, 206, "Partial Content", out, c.inputStream)
+                return WebResourceResponse(mime, null, 206, "Partial Content", out, body)
 
             }
 
-            return WebResourceResponse(mime, null, 200, "OK", out, c.inputStream)
+            return WebResourceResponse(mime, null, 200, "OK", out, body)
 
         } catch (e: Exception) {
 

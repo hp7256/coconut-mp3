@@ -29,11 +29,20 @@ object Decoder {
     // 화면 재생기가 읽어 가는 통로 (꽉 차면 만드는 쪽이 기다린다)
     // -----------------------------------------------------------
 
-    class Pipe(private val onClose: () -> Unit) : InputStream() {
+    class Pipe(private var left: Long, private val onClose: () -> Unit) : InputStream() {
 
         private val q = ArrayBlockingQueue<ByteArray>(64)
         private var cur: ByteArray? = null
         private var pos = 0
+
+
+        // 안드로이드 화면 엔진은 available() 을 "파일 길이"로 쓴다 (0 이면 빈 파일로 보고 포기)
+        // 길이를 아는 소리는 남은 길이, 끝없는 소리(라디오)는 아주 크게
+        override fun available(): Int {
+
+            return if (left < 0) Int.MAX_VALUE else minOf(left, Int.MAX_VALUE.toLong()).toInt()
+
+        }
 
         @Volatile
         var closed = false
@@ -87,6 +96,12 @@ object Decoder {
 
                     System.arraycopy(c, pos, b, off, n)
                     pos += n
+
+                    if (left > 0) {
+
+                        left = maxOf(0L, left - n)
+
+                    }
 
                     return n
 
@@ -352,7 +367,7 @@ object Decoder {
         d.ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         d.codec.flush()
 
-        val pipe = Pipe {}
+        val pipe = Pipe(len) {}
 
         Thread {
 
@@ -539,7 +554,7 @@ object Decoder {
     fun serveRadio(id: String?): WebResourceResponse {
 
         val src = RadioStream.serve(id).data ?: return fail(502, "라디오 연결 실패")
-        val pipe = Pipe { src.close() }
+        val pipe = Pipe(-1L) { src.close() }
 
         Thread {
 

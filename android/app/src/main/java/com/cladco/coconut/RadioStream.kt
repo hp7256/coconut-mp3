@@ -470,6 +470,15 @@ object RadioStream {
         }
 
 
+        // 안드로이드 화면 엔진은 available() 을 "파일 길이"로 쓴다
+        // 0 을 주면 빈 파일로 알고 바로 포기하므로, 끝없는 소리라고 크게 알려 준다
+        override fun available(): Int {
+
+            return Int.MAX_VALUE
+
+        }
+
+
         override fun close() {
 
             // 화면이 이 소리를 그만 들으면 받아 오기도 멈춘다

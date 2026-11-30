@@ -71,7 +71,7 @@ object LocalMedia {
 
                 }
 
-                return WebResourceResponse(mime, null, 200, "OK", out, Closing(raw, afd, -1))
+                return WebResourceResponse(mime, null, 200, "OK", out, Closing(raw, afd, total))
 
             }
 
@@ -210,6 +210,14 @@ object LocalMedia {
     private class Closing(s: InputStream, val afd: android.content.res.AssetFileDescriptor, len: Long) : FilterInputStream(s) {
 
         private var left = len
+
+
+        // 안드로이드 화면 엔진은 available() 을 "파일 길이"로 쓴다 → 남은 길이를 정확히 알려 준다
+        override fun available(): Int {
+
+            return if (left < 0) Int.MAX_VALUE else minOf(left, Int.MAX_VALUE.toLong()).toInt()
+
+        }
 
 
         override fun read(): Int {
