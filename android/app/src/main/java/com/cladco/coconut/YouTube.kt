@@ -265,41 +265,84 @@ object YouTube {
     }
 
 
-    private class Sized(s: java.io.InputStream, private var left: Long) : java.io.FilterInputStream(s) {
+    // 조각(4MB)씩 차례로 받아 한 줄로 이어 주는 통로
+    private class Chunks(private val url: String, private var c: HttpURLConnection?, private var pos: Long, private val total: Long) : java.io.InputStream() {
 
-        override fun available(): Int {
-
-            return if (left < 0) Int.MAX_VALUE else minOf(left, Int.MAX_VALUE.toLong()).toInt()
-
-        }
+        private var s: java.io.InputStream? = c?.inputStream
 
 
         override fun read(): Int {
 
-            val b = super.read()
+            val one = ByteArray(1)
 
-            if (b >= 0 && left > 0) {
-
-                left--
-
-            }
-
-            return b
+            return if (read(one, 0, 1) < 0) -1 else (one[0].toInt() and 0xFF)
 
         }
 
 
         override fun read(b: ByteArray, off: Int, n: Int): Int {
 
-            val k = super.read(b, off, n)
+            while (pos < total) {
 
-            if (k > 0 && left > 0) {
+                val cur = s
 
-                left = maxOf(0L, left - k)
+                if (cur == null) {
+
+                    // 다음 조각
+                    val nc = YouTube.openStream(url, pos, minOf(total - 1, pos + YouTube.CHUNK - 1))
+
+                    if (nc.responseCode !in 200..299) {
+
+                        Log.w("유튜브 다음 조각 실패 HTTP " + nc.responseCode)
+                        nc.disconnect()
+
+                        return -1
+
+                    }
+
+                    c = nc
+                    s = nc.inputStream
+
+                    continue
+
+                }
+
+                val k = cur.read(b, off, n)
+
+                if (k > 0) {
+
+                    pos += k
+
+                    return k
+
+                }
+
+                // 이 조각 끝
+                cur.close()
+                c?.disconnect()
+                s = null
+                c = null
 
             }
 
-            return k
+            return -1
+
+        }
+
+
+        override fun close() {
+
+            try {
+
+                s?.close()
+
+            } catch (e: Exception) {
+
+                // 닫기 실패는 무시
+
+            }
+
+            c?.disconnect()
 
         }
 
@@ -319,16 +362,9 @@ object YouTube {
             val range = headers.entries.firstOrNull { it.key.equals("Range", true) }?.value
             val spec = range?.substringAfter("=")?.substringBefore(",")?.trim() ?: "0-"
             val start = spec.substringBefore("-").toLongOrNull() ?: 0L
-            var end = spec.substringAfter("-").toLongOrNull() ?: -1L
 
-            // 끝을 안 정한 요청은 조금씩 나눠 받는다 (재생기가 알아서 다음 조각을 다시 부른다)
-            if (end < 0 || end - start + 1 > CHUNK) {
-
-                end = start + CHUNK - 1
-
-            }
-
-            val c = openStream(u, start, end)
+            // 유튜브는 크게 받으면 느려지므로 조각씩 받아 한 줄로 이어 준다 (Chunks)
+            val c = openStream(u, start, start + CHUNK - 1)
             val code = c.responseCode
 
             if (code !in 200..299) {
@@ -347,27 +383,29 @@ object YouTube {
             out["Access-Control-Allow-Origin"] = "*"
             out["Cache-Control"] = "no-cache"
 
-            val cr = c.getHeaderField("Content-Range")
-            val len = c.getHeaderField("Content-Length")
+            val total = c.getHeaderField("Content-Range")?.substringAfter("/")?.toLongOrNull() ?: -1L
 
-            if (len != null) {
+            if (code == 206 && total > 0) {
 
-                out["Content-Length"] = len
+                val len = total - start
 
-            }
+                out["Content-Range"] = "bytes " + start + "-" + (total - 1) + "/" + total
+                out["Content-Length"] = len.toString()
 
-            // 안드로이드 화면 엔진이 길이를 available() 로 읽으므로 받은 길이를 알려 주는 통로로 감싼다
-            val body = Sized(c.inputStream, len?.toLongOrNull() ?: -1L)
-
-            if (code == 206 && cr != null) {
-
-                out["Content-Range"] = cr
-
-                return WebResourceResponse(mime, null, 206, "Partial Content", out, body)
+                return WebResourceResponse(mime, null, 206, "Partial Content", out, Ranged(Chunks(u, c, start, total), start, len))
 
             }
 
-            return WebResourceResponse(mime, null, 200, "OK", out, body)
+            // 처음부터 통째로 준 경우
+            val len = c.contentLengthLong
+
+            if (len >= 0) {
+
+                out["Content-Length"] = len.toString()
+
+            }
+
+            return WebResourceResponse(mime, null, 200, "OK", out, Ranged(c.inputStream, 0, len) { c.disconnect() })
 
         } catch (e: Exception) {
 

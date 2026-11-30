@@ -71,7 +71,7 @@ object LocalMedia {
 
                 }
 
-                return WebResourceResponse(mime, null, 200, "OK", out, Closing(raw, afd, total))
+                return WebResourceResponse(mime, null, 200, "OK", out, Ranged(raw, 0, total) { afd.close() })
 
             }
 
@@ -120,7 +120,7 @@ object LocalMedia {
             out["Content-Range"] = "bytes " + start + "-" + end + "/" + total
             out["Content-Length"] = len.toString()
 
-            return WebResourceResponse(mime, null, 206, "Partial Content", out, Closing(raw, afd, len))
+            return WebResourceResponse(mime, null, 206, "Partial Content", out, Ranged(raw, start, len) { afd.close() })
 
         } catch (e: Exception) {
 
@@ -200,80 +200,6 @@ object LocalMedia {
             n.endsWith(".wav") -> "audio/wav"
             n.endsWith(".flac") -> "audio/flac"
             else -> "audio/mpeg"
-
-        }
-
-    }
-
-
-    // 정해진 길이만큼만 읽고, 다 읽으면 파일을 닫는다
-    private class Closing(s: InputStream, val afd: android.content.res.AssetFileDescriptor, len: Long) : FilterInputStream(s) {
-
-        private var left = len
-
-
-        // 안드로이드 화면 엔진은 available() 을 "파일 길이"로 쓴다 → 남은 길이를 정확히 알려 준다
-        override fun available(): Int {
-
-            return if (left < 0) Int.MAX_VALUE else minOf(left, Int.MAX_VALUE.toLong()).toInt()
-
-        }
-
-
-        override fun read(): Int {
-
-            if (left == 0L) {
-
-                return -1
-
-            }
-
-            val b = super.read()
-
-            if (b >= 0 && left > 0) {
-
-                left--
-
-            }
-
-            return b
-
-        }
-
-
-        override fun read(b: ByteArray, off: Int, n: Int): Int {
-
-            if (left == 0L) {
-
-                return -1
-
-            }
-
-            val want = if (left > 0) minOf(n.toLong(), left).toInt() else n
-            val k = super.read(b, off, want)
-
-            if (k > 0 && left > 0) {
-
-                left -= k
-
-            }
-
-            return k
-
-        }
-
-
-        override fun close() {
-
-            try {
-
-                super.close()
-
-            } finally {
-
-                afd.close()
-
-            }
 
         }
 

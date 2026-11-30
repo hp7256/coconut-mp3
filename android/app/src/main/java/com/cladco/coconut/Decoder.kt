@@ -516,7 +516,7 @@ object Decoder {
 
         h["Content-Range"] = "bytes " + start + "-" + end + "/" + total
 
-        return WebResourceResponse("audio/wav", null, 206, "Partial Content", h, pipe)
+        return WebResourceResponse("audio/wav", null, 206, "Partial Content", h, Ranged(pipe, start, len))
 
     }
 
