@@ -637,6 +637,110 @@ function ytCacheDir() {
 }
 
 
+// ---------------------------------------------------------------
+// 다음 곡 · 이전 곡 소리를 미리 통째로 받아 두기
+// 받아 두면 누르는 순간 내 PC 파일처럼 바로 나온다 (403 · 예비 방식도 피함)
+// 한 번에 하나씩만 받는다 (여러 개를 함께 받으면 서로 느려짐)
+// ---------------------------------------------------------------
+
+const ytPrefetchQueue = [];
+const ytPrefetchBusy = {};          // 링크 → 받기 끝나면 풀리는 약속(Promise)
+let ytPrefetchRunning = false;
+
+
+function ytPrefetch(link) {
+
+    if (!link || (ytCache[link] && fs.existsSync(ytCache[link])) || ytPrefetchBusy[link] || ytPrefetchQueue.includes(link)) {
+
+        return;
+
+    }
+
+    ytPrefetchQueue.push(link);
+    runYtPrefetch();
+
+}
+
+
+function runYtPrefetch() {
+
+    if (ytPrefetchRunning || ytPrefetchQueue.length === 0) {
+
+        return;
+
+    }
+
+    const link = ytPrefetchQueue.shift();
+
+    if (ytCache[link] && fs.existsSync(ytCache[link])) {
+
+        runYtPrefetch();
+        return;
+
+    }
+
+    ytPrefetchRunning = true;
+
+    let release = null;
+
+    ytPrefetchBusy[link] = new Promise((r) => {
+
+        release = r;
+
+    });
+
+    const t0 = Date.now();
+    const base = path.join(ytCacheDir(), 'pf-' + Date.now());
+    const p = ytSpawn(['-f', 'bestaudio[ext=m4a]/bestaudio[ext=webm]/bestaudio/best', '--no-playlist', '--no-part', '-q', '--no-warnings',
+        '-o', base + '.%(ext)s', '--print', 'after_move:filepath', link], false);
+    let out = '';
+    let err = '';
+
+    p.stdout.on('data', (d) => {
+
+        out += d;
+
+    });
+
+    p.stderr.on('data', (d) => {
+
+        err += d.toString();
+
+    });
+
+    const done = () => {
+
+        delete ytPrefetchBusy[link];
+        release();
+        ytPrefetchRunning = false;
+        runYtPrefetch();
+
+    };
+
+    p.on('error', done);
+
+    p.on('close', (code) => {
+
+        const file = out.trim().split(/\r?\n/).pop();
+
+        if (code === 0 && file && fs.existsSync(file)) {
+
+            ytCache[link] = file;
+            writeLog('유튜브 미리 받음 ' + (Date.now() - t0) + 'ms : ' + link);
+
+        } else {
+
+            writeLog('유튜브 미리 받기 실패 (' + code + ') ' + err.trim().slice(-200) + ' : ' + link);
+
+        }
+
+        done();
+
+    });
+
+}
+
+
 function ytPipeResponse(link) {
 
     stopRadio();
@@ -1919,11 +2023,39 @@ function setupIpc() {
     // 유튜브: 재생용 오디오 주소와 제목 얻기
     ipcMain.handle('yt:info', (e, link) => runYtInfo(link));
 
+    // 화면 쪽에서 남기는 기록 (느릴 때 원인 찾기용)
+    ipcMain.on('app:log', (e, text) => writeLog(String(text).slice(0, 500)));
+
     // 유튜브 재생목록 · 믹스: 영상 목록만 빨리 받기
     ipcMain.handle('yt:list', (e, link) => runYtList(link));
 
     // 이미 다 받아 둔 유튜브 소리가 있으면 그 파일 주소 (바로 틀고 옮겨 듣기 가능)
-    ipcMain.handle('yt:cache-get', (e, link) => (ytCache[link] && fs.existsSync(ytCache[link]) ? localUrl(ytCache[link]) : null));
+    // 다음 곡 · 이전 곡 소리 미리 받기 (차례대로)
+    ipcMain.on('yt:prefetch', (e, links) => {
+
+        // 예전 요청은 버리고 지금 곡 주변만 받는다
+        ytPrefetchQueue.length = 0;
+
+        for (const l of [].concat(links || [])) {
+
+            ytPrefetch(l);
+
+        }
+
+    });
+
+    ipcMain.handle('yt:cache-get', async (e, link) => {
+
+        // 지금 미리 받는 중인 곡이면 끝날 때까지 기다린다 (새로 또 받지 않게)
+        if (ytPrefetchBusy[link]) {
+
+            await ytPrefetchBusy[link];
+
+        }
+
+        return ytCache[link] && fs.existsSync(ytCache[link]) ? localUrl(ytCache[link]) : null;
+
+    });
 
     // 유튜브: 음원 추출 (MP3 저장) - 추출할 때마다 저장 폴더를 고른다 (지난번 폴더가 기본)
     ipcMain.handle('yt:extract', async (e, link, title) => {
