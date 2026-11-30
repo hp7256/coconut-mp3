@@ -3087,9 +3087,10 @@
             const row = mk('div', '', [t.x, t.y, t.w, t.h]);
 
             row.style.cssText += 'display:flex;align-items:center;gap:12px;color:#ececec;font-size:' + t.size + 'px;white-space:nowrap';
-            row.innerHTML = '<svg width="24" height="26" viewBox="0 0 24 26"><path d="M9 20V4l12-3v16" fill="none" stroke="#e6e6e6" stroke-width="2.2"/><ellipse cx="6" cy="20" rx="4" ry="3.2" fill="#e6e6e6"/><ellipse cx="18" cy="17" rx="4" ry="3.2" fill="#e6e6e6"/></svg>';
+            // 음표는 줄어들지 않게 (곡명이 길면 음표가 점처럼 찌그러졌음)
+            row.innerHTML = '<svg width="24" height="26" viewBox="0 0 24 26" style="flex:none"><path d="M9 20V4l12-3v16" fill="none" stroke="#e6e6e6" stroke-width="2.2"/><ellipse cx="6" cy="20" rx="4" ry="3.2" fill="#e6e6e6"/><ellipse cx="18" cy="17" rx="4" ry="3.2" fill="#e6e6e6"/></svg>';
             ui.title = mk('span', '', null, row);
-            ui.title.style.cssText = 'overflow:hidden;text-overflow:ellipsis';
+            ui.title.style.cssText = 'overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0';
             ui.time = mk('span', 'lcd-text mono', [L.time.x, L.time.y, 160]);
             ui.time.style.cssText += 'color:#e2e2e2;font-size:' + L.time.size + 'px';
 
