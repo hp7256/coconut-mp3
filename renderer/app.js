@@ -2943,8 +2943,12 @@
 
             }, 12);
 
-            hot(skin.tuneDown, '주파수 내리기', () => tune(-2));
-            hot(skin.tuneUp, '주파수 올리기', () => tune(2));
+            if (skin.tuneDown) {
+
+                hot(skin.tuneDown, '주파수 내리기', () => tune(-2));
+                hot(skin.tuneUp, '주파수 올리기', () => tune(2));
+
+            }
 
         }
 
@@ -3839,9 +3843,14 @@
             ui.pointer.style.left = Math.round(x - skin.dial.box[0]) + 'px';
             ui.dialDim.classList.toggle('hidden', on);
 
+        }
+
+        if (ui.tKnob) {
+
+            // 한 칸에 12도. 표시가 그림에 있는 노브(스킨 2)는 원래 3시를 보고 있어서 12시로 돌려 놓는다
             const steps = state.band === 'FM' ? Math.round((state.fm - 88) * 10) : Math.round((state.am - 531) / 9);
 
-            rotate(ui.tKnob, steps * 12);
+            rotate(ui.tKnob, steps * 12 - (skin.tuningKnob.mark ? 0 : 90));
 
         }
 
