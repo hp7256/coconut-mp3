@@ -125,6 +125,7 @@ window.SKINS = {
             AM: [168, 306, 88, 38]
         },
         volumeKnob: { img: 'knob.png', x: 1345, y: 161, s: 148 },
+        tuningKnob: { img: 'knob.png', x: 1463, y: 364, s: 50 },   // 작은 튜닝 노브 (설정 버튼 오른쪽)
         winButtons: { min: [1185, 33, 20, 20], max: [1185, 56, 20, 20], close: [1185, 79, 20, 20] },
         yt: {
             input: [488, 381, 425, 28],
