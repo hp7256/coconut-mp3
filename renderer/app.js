@@ -2385,6 +2385,13 @@
             lastClip = text;
             showLink(text);
 
+            // 유튜브 재생목록 · 믹스: 붙여넣자마자 불러오기 시작 (돌아가는 표시가 바로 뜬다)
+            if (isYtList(text)) {
+
+                playYtList(text);
+
+            }
+
         }
 
     }
@@ -2457,7 +2464,7 @@
 
     function showSite() {
 
-        if (!ui.site) {
+        if (!ui.site || !ui.url) {
 
             return;
 
@@ -2469,6 +2476,8 @@
         ui.site.textContent = hit ? hit[1] : '';
         ui.site.classList.toggle('hidden', !hit);
         ui.url.style.paddingRight = hit ? '108px' : '';
+        // 링크가 들어 있으면 앰버색 바탕
+        ui.url.classList.toggle('filled', isLink(u));
 
     }
 
@@ -3580,9 +3589,9 @@
         ui.xfill = mk('div', 'xfill', null, ui.xbar);
         ui.xtext = mk('span', 'xtext', null, ui.xbar);
         ui.url.type = 'text';
-        ui.url.placeholder = y.placeholder;
+        // 예시 글자는 넣지 않는다 (붙여넣기가 됐는지 헷갈리지 않게: 링크가 들어오면 앰버색)
+        ui.url.placeholder = '';
         ui.url.value = state.url;
-        ui.url.style.background = '#f3f4f5';
         ui.url.setAttribute('aria-label', '유튜브 링크');
         // 링크 칸 오른쪽 작은 표시: 어느 사이트 링크인지 (유튜브가 아닐 때만)
         ui.site = mk('span', 'sitechip hidden', [Math.min(y.input[0] + y.input[2], y.clear[0]) - 104, y.input[1] + 4, 96, y.input[3] - 8]);

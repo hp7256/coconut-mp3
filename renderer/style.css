@@ -76,6 +76,11 @@ a:hover{color:#ffd28a}
 .yt{position:absolute;border:none;outline:none;background:transparent;color:#222;font:400 15px 'Malgun Gothic','Noto Sans KR',sans-serif}
 .yt::placeholder{color:#6d6f73}
 
+/* 링크 칸: 비어 있으면 밝은 회색, 링크가 들어오면 앰버색 */
+input.yt{background:#f3f4f5;transition:background-color .25s}
+
+input.yt.filled{background:#ffbf47;color:#1a1206;font-weight:600}
+
 .big{position:absolute;border-radius:10px;padding:12px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;
     background:linear-gradient(180deg,rgba(24,22,20,.97),rgba(10,10,10,.97));
     box-shadow:0 0 0 3px #b9bdc2,0 0 0 5px #55585d,0 18px 40px rgba(0,0,0,.6)}
