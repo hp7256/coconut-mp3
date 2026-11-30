@@ -45,8 +45,8 @@ window.SKINS = {
         },
         dial: { box: [333, 208, 901, 132], fm0: 462.84, fmStep: 34.367, ox: 310, k: 0.9044 },
         // 노브 중심은 스킨 그림의 노브 홈(둥근 테)으로 잰 자리 (1469.3, 274.3) · (1329.4, 274.3)
-        tuningKnob: { img: 'knob.png', x: 1419.3, y: 224.3, s: 100, mark: true },
-        volumeKnob: { img: 'knob.png', x: 1279.4, y: 224.3, s: 100, mark: true },   // 튜닝 노브와 같은 크기
+        tuningKnob: { img: 'knob.png', x: 1419.3, y: 224.3, s: 100, mark: true, ring: 'ring.png', ringS: 148 },
+        volumeKnob: { img: 'knob.png', x: 1279.4, y: 224.3, s: 100, mark: true, ring: 'ring.png', ringS: 148 },   // 튜닝 노브와 같은 크기
         volumeLabel: { x: 1278, y: 349, w: 100 },
         tuningLabel: { x: 1418, y: 349, w: 100 },
         winButtons: { min: [1288, 70, 28, 28], max: [1322, 70, 28, 28], close: [1356, 70, 28, 28] },
@@ -127,8 +127,8 @@ window.SKINS = {
             AM: [168, 306, 88, 38]
         },
         // 볼륨 · 튜닝 노브: 같은 크기로 한 줄 (표시창을 130 줄여서 자리를 만듦)
-        volumeKnob: { img: 'knob.png', x: 1196.5, y: 176.5, s: 111 },
-        tuningKnob: { img: 'knob.png', x: 1368.5, y: 176.5, s: 111 },
+        volumeKnob: { img: 'knob.png', x: 1196.5, y: 176.5, s: 111, ring: 'ring.png', ringS: 200 },
+        tuningKnob: { img: 'knob.png', x: 1368.5, y: 176.5, s: 111, ring: 'ring.png', ringS: 200 },
         winButtons: { min: [1185, 33, 20, 20], max: [1185, 56, 20, 20], close: [1185, 79, 20, 20] },
         yt: {
             input: [488, 381, 425, 28],

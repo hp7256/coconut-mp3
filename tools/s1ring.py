@@ -116,9 +116,8 @@ clear_rings(base, CENTERS)
 
 im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8), 'RGBA')
 
-for cx, cy in CENTERS:
-
-    lay, pos = ring_layer(cx, cy)
-    im.alpha_composite(lay, pos)
+# 테는 바탕에 굽지 않고 따로 저장한다 (가운데 정확히, 148 x 148)
+lay, pos = ring_layer(74.0, 74.0)
+lay.save(dst.rsplit('/', 1)[0] + '/ring.png' if '/' in dst else 'ring.png')
 
 im.save(dst, lossless=True)

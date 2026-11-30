@@ -118,10 +118,9 @@ def ring_layer(cx, cy):
     return im_, (int(cx - size / 2), int(cy - size / 2))
 
 
-for c in (C1, C2):
-
-    lay, pos = ring_layer(*c)
-    im.alpha_composite(lay, pos)
+# 테는 바탕에 굽지 않고 따로 저장한다: 최대화로 가로세로 비율이 달라져도 노브처럼 둥글게 보이도록
+lay, pos = ring_layer(100, 100)
+lay.save(dst.rsplit('/', 1)[0] + '/ring.png' if '/' in dst else 'ring.png')
 
 # 4) 글자 (원래 VOLUME 처럼 검게 찍힌 글씨 + 아래쪽 밝은 테)
 d = ImageDraw.Draw(im)
