@@ -11,6 +11,7 @@ window.SKINS.p1 = {
     fill: [0, 0, 898, 1660],
     dir: 'skins/p1/',
     imageModes: true,                 // 모드 버튼 · FM/AM 은 그림에 그려진 것을 쓴다
+    modeFont: 21,                     // 그림 글자를 지운 모드 버튼의 한글 크기 (modes[].ko)
     imageBands: true,
     keyGlow: false,                   // 키 불빛 그림(glow-*.png) 없음
     version: { x: 379, y: 1614, w: 140, size: 14 },
@@ -37,9 +38,9 @@ window.SKINS.p1 = {
     modes: [
         { id: 'mp3', label: '내 음악 (MP3)', box: [18, 216, 174, 50] },
         { id: 'yt', label: 'YouTube 재생', box: [18, 273, 174, 50] },
-        { id: 'radio', label: '라디오 (FM/AM)', box: [18, 330, 174, 50] },
-        { id: 'folder', label: '폴더', box: [18, 387, 174, 50] },
-        { id: 'list', label: '재생목록', box: [18, 444, 174, 50] }
+        { id: 'radio', label: '라디오 (FM/AM)', box: [18, 330, 174, 50], ko: '라디오', tx: 76 },
+        { id: 'folder', label: '폴더', box: [18, 387, 174, 50], ko: '폴더', tx: 76 },
+        { id: 'list', label: '재생목록', box: [18, 444, 174, 50], ko: '재생목록', tx: 76 }
     ],
     bands: {
         FM: [235, 223, 115, 40],
@@ -100,6 +101,7 @@ window.SKINS.p2 = {
     fill: [0, 0, 941, 1740],
     dir: 'skins/p2/',
     imageModes: true,
+    modeFont: 21,
     imageBands: true,
     keyGlow: false,
     version: { x: 400, y: 1706, w: 140, size: 14 },
@@ -132,9 +134,9 @@ window.SKINS.p2 = {
     modes: [
         { id: 'mp3', label: '내 음악 (MP3)', box: [37, 261, 158, 56] },
         { id: 'yt', label: 'YouTube 재생', box: [208, 261, 185, 56] },
-        { id: 'radio', label: '라디오 (FM/AM)', box: [402, 261, 160, 56] },
-        { id: 'folder', label: '폴더', box: [570, 261, 172, 56] },
-        { id: 'list', label: '재생목록', box: [750, 261, 167, 56] }
+        { id: 'radio', label: '라디오 (FM/AM)', box: [402, 261, 160, 56], ko: '라디오', tx: 472 },
+        { id: 'folder', label: '폴더', box: [570, 261, 172, 56], ko: '폴더', tx: 645 },
+        { id: 'list', label: '재생목록', box: [750, 261, 167, 56], ko: '재생목록', tx: 814 }
     ],
     bands2: {
         FM: [650, 1295, 100, 53],

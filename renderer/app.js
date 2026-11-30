@@ -3403,6 +3403,17 @@
                 b = hot(m.box, m.label, null);
                 b.classList.add('mlit');
 
+                // 그림의 영어 글자를 지운 버튼: 한글 이름을 그 자리에 쓴다
+                if (m.ko) {
+
+                    const t = mk('span', 'mko', null, b);
+
+                    t.textContent = m.ko;
+                    t.style.left = (m.tx - m.box[0]) + 'px';
+                    t.style.fontSize = (skin.modeFont || 22) + 'px';
+
+                }
+
             } else {
 
                 b = mk('button', 'mb' + (m.left ? ' left' : '') + (m.box[2] < 120 ? ' narrow' : ''), m.box);
