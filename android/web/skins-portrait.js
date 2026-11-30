@@ -64,7 +64,7 @@ window.SKINS.p1 = {
         box: [216, 333, 667, 167],
         big: true,
         bigTime: { x: 0, y: 0, size: 10, hide: true },
-        title: { x: 466, y: 368, w: 300, h: 32, size: 26 },
+        title: { x: 466, y: 366, w: 300, h: 36, size: 30 },
         artist: { x: 480, y: 408 },
         album: { x: 480, y: 431 },
         elapsed: { x: 233, y: 466 },
@@ -76,7 +76,7 @@ window.SKINS.p1 = {
     },
     spectrum: { box: [226, 360, 240, 93], bars: 16, barW: 11, gap: 4 },
     playlist: {
-        box: [390, 710, 473, 280], row: 56, font: 22, dim: [378, 665, 497, 333], count: [500, 680]
+        box: [390, 710, 473, 280], row: 58, font: 24, dim: [378, 665, 497, 333], count: [500, 680]
     },
     plButtons: { boxes: [[700, 666, 48, 38], [761, 666, 47, 38], [-300, -300, 10, 10], [-300, -300, 10, 10]] },      // 큰 재생목록은 왼쪽 PLAYLIST 버튼으로
     vu: [
@@ -84,7 +84,7 @@ window.SKINS.p1 = {
         { box: [469, 1023, 388, 117], pivot: [196, 117], len: 128, min: -57, max: 65, hub: { img: 'hubR.png', x: 150, y: 89, w: 92, h: 26 } }
     ],
     panel: [30, 650, 838, 480],
-    bigList: { box: [30, 650, 838, 980], row: 84, font: 28 }    // 재생목록 큰 창: 아래 끝까지, 줄 높게
+    bigList: { box: [30, 650, 838, 980], row: 92, font: 34 }    // 재생목록 큰 창: 아래 끝까지, 줄 높게
 };
 
 
@@ -168,7 +168,7 @@ window.SKINS.p2 = {
         box: [25, 342, 895, 224],
         big: true,
         bigTime: { x: 0, y: 0, size: 10, hide: true },
-        title: { x: 395, y: 388, w: 380, h: 34, size: 27 },
+        title: { x: 395, y: 386, w: 380, h: 38, size: 31 },
         artist: { x: 397, y: 430 },
         album: { x: 397, y: 457 },
         elapsed: { x: 42, y: 519 },
@@ -180,7 +180,7 @@ window.SKINS.p2 = {
     },
     spectrum: { box: [46, 384, 312, 112], bars: 16, barW: 15, gap: 4 },
     playlist: {
-        box: [40, 884, 546, 184], row: 46, font: 20, dim: [26, 720, 574, 356], count: [54, 850]
+        box: [40, 884, 546, 184], row: 52, font: 24, dim: [26, 720, 574, 356], count: [54, 850]
     },
     plButtons: { boxes: [[442, 842, 44, 36], [492, 842, 44, 36], [-300, -300, 10, 10], [-300, -300, 10, 10]] },
     vu: [
@@ -188,5 +188,5 @@ window.SKINS.p2 = {
         { box: [623, 905, 283, 132], pivot: [145, 133], len: 100, min: -48, max: 54, hub: { img: 'hubR.png', x: 108, y: 111, w: 80, h: 19 } }
     ],
     panel: [26, 720, 889, 356],
-    bigList: { box: [26, 720, 889, 990], row: 84, font: 28 }
+    bigList: { box: [26, 720, 889, 990], row: 92, font: 34 }
 };
