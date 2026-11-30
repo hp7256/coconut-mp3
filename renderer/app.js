@@ -2396,6 +2396,10 @@
 
                 playYtList(text);
 
+            } else if (api.android) {
+
+                addLink(text);
+
             }
 
         }
@@ -2451,6 +2455,10 @@
                 // 유튜브 믹스 · 재생목록은 바로 불러오기 시작 (진행 표시가 곧바로 보이게)
                 playYtList(text);
 
+            } else if (api.android) {
+
+                addLink(text);
+
             } else {
 
                 toast('복사한 링크를 넣었습니다 · 링크 재생 또는 음원 추출을 누르세요', 6000);
@@ -2503,6 +2511,66 @@
         ui.url.style.paddingRight = hit ? '108px' : '';
         // 링크가 들어 있으면 앰버색 바탕
         ui.url.classList.toggle('filled', isLink(u));
+
+    }
+
+
+    // 휴대폰: 링크를 붙여넣으면 곧바로 재생목록 끝에 넣는다 (제목은 정보를 받으면 채운다)
+    function addLink(link) {
+
+        const id = videoId(link);
+        const have = state.files.findIndex((f) => f.type === 'YT' && videoId(f.link) === id);
+
+        if (id && have >= 0) {
+
+            toast('이미 재생목록에 있는 곡입니다 (' + (have + 1) + '번)', 3000);
+
+            return;
+
+        }
+
+        const t = { name: '불러오는 중... ' + link, type: 'YT', link: link, url: '', len: 0, pending: true };
+
+        state.files.push(t);
+        renderList();
+        save();
+        toast('재생목록에 넣었습니다 (' + state.files.length + '번)', 2500);
+
+        // 새로 넣은 곡이 보이게 목록 맨 아래로
+        [ui.list, ui.bigList].forEach((l) => {
+
+            if (l) {
+
+                l.scrollTop = l.scrollHeight;
+
+            }
+
+        });
+
+        getYtInfo(link).then((info) => {
+
+            if (!t.pending) {
+
+                return;
+
+            }
+
+            if (info.ok) {
+
+                t.name = info.title;
+                t.len = info.duration || 0;
+
+            } else {
+
+                t.name = '(열지 못함) ' + link;
+
+            }
+
+            delete t.pending;
+            renderList();
+            save();
+
+        });
 
     }
 
@@ -3635,6 +3703,13 @@
                     showSite();
                     playYtList(v);
 
+                } else if (api.android && okLink(v)) {
+
+                    lastClip = v;
+                    state.url = v;
+                    showSite();
+                    addLink(v);
+
                 }
 
             }, 0);
@@ -3692,11 +3767,14 @@
             showSite();
 
         });
-        const ytPlay = hot(y.play, '링크 재생', playLink);
+        // 휴대폰 앱에는 음원 추출이 없다: 링크 재생 버튼을 추출 자리까지 넓힌다
+        const noExt = !!api.android && y.extract;
+        const playBox = noExt ? [y.play[0], y.play[1], y.extract[0] + y.extract[2] - y.play[0], y.play[3]] : y.play;
+        const ytPlay = hot(playBox, '링크 재생', playLink);
 
         showSite();
 
-        const ytExt = hot(y.extract, '음원 추출 (MP3)', extract);
+        const ytExt = noExt ? null : hot(y.extract, '음원 추출 (MP3)', extract);
 
         if (y.settings) {
 
@@ -3728,8 +3806,12 @@
             }
             ytPlay.classList.add('ytb');
             ytPlay.innerHTML = icon('play') + '<span>링크 재생</span>';
-            ytExt.classList.add('ytb', 'ext');
-            ytExt.innerHTML = icon('down') + '<span>음원 추출 (MP3)</span>';
+            if (ytExt) {
+
+                ytExt.classList.add('ytb', 'ext');
+                ytExt.innerHTML = icon('down') + '<span>음원 추출 (MP3)</span>';
+
+            }
 
         }
 
