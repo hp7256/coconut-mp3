@@ -3581,8 +3581,22 @@
             row.innerHTML = '<svg width="24" height="26" viewBox="0 0 24 26" style="flex:none"><path d="M9 20V4l12-3v16" fill="none" stroke="#e6e6e6" stroke-width="2.2"/><ellipse cx="6" cy="20" rx="4" ry="3.2" fill="#e6e6e6"/><ellipse cx="18" cy="17" rx="4" ry="3.2" fill="#e6e6e6"/></svg>';
             ui.title = mk('span', '', null, row);
             ui.title.style.cssText = 'overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0';
-            ui.time = mk('span', 'lcd-text mono', [L.time.x, L.time.y, 160]);
-            ui.time.style.cssText += 'color:#e2e2e2;font-size:' + L.time.size + 'px';
+            if (L.time) {
+
+                ui.time = mk('span', 'lcd-text mono', [L.time.x, L.time.y, 160]);
+                ui.time.style.cssText += 'color:#e2e2e2;font-size:' + L.time.size + 'px';
+
+            }
+
+            if (L.elapsed) {
+
+                // 스킨 2 처럼: 진행바 왼쪽에 현재 시간, 오른쪽에 전체 시간
+                ui.elapsed = mk('span', 'lcd-text mono', [L.elapsed.x, L.elapsed.y]);
+                ui.elapsed.style.cssText += 'color:#e6e6e6;font-size:' + L.elapsed.size + 'px';
+                ui.total = mk('span', 'lcd-text mono', [L.total.x, L.total.y, L.total.w]);
+                ui.total.style.cssText += 'color:#e6e6e6;text-align:right;font-size:' + L.total.size + 'px';
+
+            }
 
         }
 
@@ -4510,6 +4524,23 @@
             } else if (ui.time) {
 
                 ui.time.textContent = on ? fmt(pos) + ' / ' + fmt(dur) : '';
+
+            }
+
+            if (!ui.bigTime && ui.elapsed) {
+
+                if (state.mode === 'radio') {
+
+                    // 라디오: 시간 대신 오른쪽에 주파수
+                    ui.elapsed.textContent = '';
+                    ui.total.textContent = on ? (state.band === 'FM' ? 'FM ' + state.fm.toFixed(1) : 'AM ' + state.am) : '';
+
+                } else {
+
+                    ui.elapsed.textContent = on ? fmt(pos) : '';
+                    ui.total.textContent = on ? fmt(dur) : '';
+
+                }
 
             }
 

@@ -62,9 +62,11 @@ window.SKINS = {
         },
         lcd: {
             box: [406, 442, 808, 72],
-            title: { x: 594, y: 447, w: 300, h: 38, size: 21, note: true },
-            time: { x: 905, y: 454, size: 20 },
-            progress: { x: 448, y: 493, w: 726 },
+            title: { x: 594, y: 447, w: 466, h: 38, size: 21, note: true },
+            // 스킨 2 처럼 진행바 양옆에 현재 시간 · 전체 시간
+            elapsed: { x: 416, y: 486, size: 17 },
+            total: { x: 1120, y: 486, w: 86, size: 17 },
+            progress: { x: 486, y: 493, w: 620 },
             repeat: [1066, 450, 40, 34],
             shuffle: [1114, 450, 40, 34],
             list: [1162, 450, 40, 34]
