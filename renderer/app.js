@@ -2681,6 +2681,12 @@
 
         ui.url.classList.toggle('filled', isLink(u));
 
+        if (ui.ytField) {
+
+            ui.ytField.classList.toggle('filled', isLink(u));
+
+        }
+
         if (!ui.site) {
 
             return;
@@ -3879,8 +3885,27 @@
         // 유튜브 바
         const y = skin.yt;
 
+        // 링크 상자: 스킨 그림의 네모 칸을 덮고 둥근 사각으로 다시 그린다 (링크 그림 · ✕ 포함)
+        if (y.field) {
+
+            const f = y.field;
+            const cover = mk('div', 'ytback', [f[0] - 2, f[1] - 2, f[2] + 4, f[3] + 4]);
+
+            cover.style.background = y.fieldBack;
+            ui.ytField = mk('div', 'ytfield', f);
+
+            const lx = Math.round((y.input[0] - f[0]) / 2 - 10);
+            const cx = Math.round(Math.min(y.clear[0] + y.clear[2] / 2, f[0] + f[2] - 20) - f[0] - 7);
+
+            ui.ytField.innerHTML = '<svg style="left:' + lx + 'px;top:' + Math.round(f[3] / 2 - 10) + 'px" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3a3a3a" stroke-width="2.2" stroke-linecap="round">'
+                + '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg>'
+                + '<svg style="left:' + cx + 'px;top:' + Math.round(f[3] / 2 - 7) + 'px" width="14" height="14" viewBox="0 0 14 14">'
+                + '<path d="M2 2l10 10M12 2L2 12" stroke="#2a2a2a" stroke-width="2" stroke-linecap="round"/></svg>';
+
+        }
+
         // 두 줄 링크 칸 (긴 주소도 다 보이게)
-        ui.url = mk(y.lines > 1 ? 'textarea' : 'input', 'yt', y.input);
+        ui.url = mk(y.lines > 1 ? 'textarea' : 'input', 'yt' + (y.field ? ' onfield' : ''), y.input);
 
         // 음원 추출 진행 막대 (링크 칸 위에 겹쳐 보인다)
         // 진행 막대는 링크 칸 안쪽에만 (✕ 버튼과 겹치지 않게)
