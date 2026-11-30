@@ -1105,6 +1105,16 @@
 
         }
 
+        // 노브 둘레 테 (그림자 · 테 · 눈금): 바탕에 굽지 않고 따로 띄워서, 최대화로 비율이 바뀌어도 둥글게
+        if (k.ring) {
+
+            const c = k.s / 2;
+            const ring = img(k.ring, [k.x + c - k.ringS / 2, k.y + c - k.ringS / 2, k.ringS, k.ringS], 'knobring');
+
+            ring.style.transform = 'scale(var(--cx,1),var(--cy,1))';
+
+        }
+
         const el = img(k.img, box, 'knob');
 
         if (k.shade) {
