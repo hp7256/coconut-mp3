@@ -2427,6 +2427,107 @@ function updMsg(text) {
 }
 
 
+// 켜져 있는 exe 를 .old 로 비키고, 받은 새 exe 를 제 이름으로 둔다 (성공하면 true)
+function swapNow(part, newExe, oldExe) {
+
+    const aside = oldExe + '.old';
+
+    try {
+
+        try {
+
+            fs.unlinkSync(aside);
+
+        } catch (e) {
+
+            // 예전 .old 가 없으면 그만
+
+        }
+
+        fs.renameSync(oldExe, aside);
+
+    } catch (e) {
+
+        writeLog('업데이트 이름 바꾸기 실패(지금 exe) ' + e.message);
+        return false;
+
+    }
+
+    try {
+
+        fs.renameSync(part, newExe);
+
+    } catch (e) {
+
+        writeLog('업데이트 이름 바꾸기 실패(새 exe) ' + e.message);
+
+        // 되돌려 놓는다
+        try {
+
+            fs.renameSync(aside, oldExe);
+
+        } catch (x) {
+
+            // 되돌리지 못하면 PowerShell 방식이 .old 없이 처리한다
+
+        }
+
+        return false;
+
+    }
+
+    writeLog('업데이트 바꿈 → ' + newExe);
+    return true;
+
+}
+
+
+// 켤 때: 지난 업데이트에서 남은 .old · .download 파일 지우기
+function cleanUpdateLeftovers() {
+
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+
+    if (!exe) {
+
+        return;
+
+    }
+
+    const dir = path.dirname(exe);
+    let names = [];
+
+    try {
+
+        names = fs.readdirSync(dir);
+
+    } catch (e) {
+
+        return;
+
+    }
+
+    for (const n of names) {
+
+        if (/\.exe\.(old|download)$/i.test(n)) {
+
+            try {
+
+                fs.unlinkSync(path.join(dir, n));
+                writeLog('업데이트 남은 파일 지움 ' + n);
+
+            } catch (e) {
+
+                // 아직 잡혀 있으면 다음에 지운다
+
+            }
+
+        }
+
+    }
+
+}
+
+
 // 새 exe 를 받아서, 프로그램이 끝난 뒤 바꿔 끼우고 다시 켠다
 async function installUpdate(rel, latest) {
 
@@ -2553,17 +2654,43 @@ async function installUpdate(rel, latest) {
     writeLog('업데이트 받음 ' + latest + ' → ' + newExe);
     updMsg('새 버전으로 바꾸고 다시 켭니다...');
 
-    // 프로그램(과 portable 실행기)이 끝나기를 기다렸다가 파일을 바꾸고 새 exe 를 켠다
+    // 1) 켜져 있는 exe 도 이름은 바꿀 수 있다: 지금 exe 를 .old 로 비키고 새 exe 를 그 자리에 둔다
+    if (swapNow(part, newExe, oldExe)) {
+
+        try {
+
+            const p = spawn(newExe, [], { detached: true, stdio: 'ignore', cwd: dir });
+
+            p.on('error', (e) => writeLog('업데이트 새 exe 실행 실패 ' + e.message));
+            p.unref();
+
+        } catch (e) {
+
+            writeLog('업데이트 새 exe 실행 실패 ' + e.message);
+
+        }
+
+        setTimeout(() => app.quit(), 600);
+        return;
+
+    }
+
+    // 2) 이름을 못 바꾸면: 프로그램이 끝나기를 기다렸다가 PowerShell 이 바꾸고 다시 켠다 (결과는 log.txt 에)
     const q = (v) => "'" + String(v).replace(/'/g, "''") + "'";
+    const logFile = path.join(app.getPath('userData'), 'log.txt');
     const ps = [
         '$ErrorActionPreference = "SilentlyContinue"',
+        '$log = ' + q(logFile),
+        'function L($t) { Add-Content -LiteralPath $log -Value ((Get-Date).ToString("s") + " 업데이트(PS) " + $t) -Encoding UTF8 }',
         'foreach ($id in @(' + process.pid + ', ' + process.ppid + ')) { Wait-Process -Id $id -Timeout 30 }',
         'Start-Sleep -Milliseconds 700',
         '$src = ' + q(part),
         '$dst = ' + q(newExe),
         '$old = ' + q(oldExe),
-        'for ($i = 0; $i -lt 30; $i++) { try { Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; break } catch { Start-Sleep 1 } }',
-        'if ($old -ne $dst) { for ($i = 0; $i -lt 30; $i++) { try { Remove-Item -LiteralPath $old -Force -ErrorAction Stop; break } catch { Start-Sleep 1 } } }',
+        '$ok = $false',
+        'for ($i = 0; $i -lt 30; $i++) { try { Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; $ok = $true; break } catch { $e = $_.Exception.Message; Start-Sleep 1 } }',
+        'if ($ok) { Remove-Item -LiteralPath $src -Force; L "바꿈" } else { L ("실패 " + $e) }',
+        'if ($ok -and $old -ne $dst) { Remove-Item -LiteralPath $old -Force }',
         'if (Test-Path -LiteralPath $dst) { Start-Process -FilePath $dst } else { Start-Process -FilePath $old }'
     ].join('\r\n');
 
@@ -2707,6 +2834,7 @@ app.whenReady().then(() => {
     // 켠 뒤 조금 있다가 새 버전 확인 (화면이 먼저 뜨도록)
     setTimeout(() => {
 
+        cleanUpdateLeftovers();
         checkUpdate(false);
         updateYtdlp(false);
 
