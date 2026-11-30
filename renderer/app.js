@@ -3457,6 +3457,13 @@
             ui.cover.alt = '';
             ui.cover.draggable = false;
 
+            // 사진을 넣기 전에만 보이는 안내 글자
+            const hint = document.createElement('span');
+
+            hint.className = 'arthint';
+            hint.textContent = '더블클릭하여 사진 넣기';
+            box.appendChild(hint);
+
             // 더블클릭: 사진 바꾸기 · 오른쪽 버튼: 원래 사진
             box.addEventListener('dblclick', pickCover);
 
