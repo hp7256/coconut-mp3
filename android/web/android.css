@@ -74,3 +74,10 @@ body.portrait .hs.ytb.joined[aria-label="링크 지우기"] svg{transform:scale(
 body.portrait .hs.ytb.joined{font-size:22px;line-height:1.25;text-align:center}
 
 body.portrait .hs.ytb.joined svg{transform:scale(1.4)}
+
+/* 세로 화면 링크 상자: 둥근 사각 (바깥 틀 · 링크 칸 왼쪽 · 링크 재생 오른쪽 모서리) */
+body.portrait .ytjoin{border-radius:14px}
+
+body.portrait input.yt.joined,body.portrait textarea.yt.joined{border-radius:14px 0 0 14px}
+
+body.portrait .hs.ytb.joined[aria-label="링크 재생"]{border-radius:0 14px 14px 0}
