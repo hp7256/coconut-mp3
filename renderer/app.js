@@ -601,6 +601,7 @@
             folder: '<svg width="20" height="17" viewBox="0 0 18 15"><path d="M1 2h6l2 2h8v10H1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
             list: '<svg width="18" height="15" viewBox="0 0 16 14"><path d="M5 2h10M5 7h10M5 12h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="1.5" cy="2" r="1.3" fill="currentColor"/><circle cx="1.5" cy="7" r="1.3" fill="currentColor"/><circle cx="1.5" cy="12" r="1.3" fill="currentColor"/></svg>',
             plus: '<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+            clearall: '<svg width="20" height="17" viewBox="0 0 20 17"><path d="M1 3h10M1 8h10M1 13h7" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M12.5 7.5l6 6M18.5 7.5l-6 6" stroke="#ff6a4d" stroke-width="2.3" stroke-linecap="round"/></svg>',
             trash: '<svg width="15" height="17" viewBox="0 0 15 17"><path d="M1 4h13M5 4V2h5v2M3 4l1 12h7l1-12" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>',
             close: '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
             play: '<svg width="14" height="16" viewBox="0 0 14 16"><path d="M1 1l12 7-12 7z" fill="#fff4d6"/></svg>'
@@ -2039,6 +2040,63 @@
     }
 
 
+    // 재생목록 전체 삭제: 실수로 지우지 않게 3초 안에 한 번 더 눌러야 지운다
+    let clearArmed = 0;
+
+    function clearAll(btn) {
+
+        const radio = state.mode === 'radio';
+        const n = radio ? state.found.length : state.files.length;
+
+        if (n === 0) {
+
+            toast(radio ? '찾은 채널이 없습니다' : '재생목록이 비어 있습니다', 2000);
+
+            return;
+
+        }
+
+        if (Date.now() - clearArmed > 3000) {
+
+            clearArmed = Date.now();
+            toast((radio ? '찾은 채널 ' : '재생목록 ') + n + '개를 모두 지우려면 한 번 더 누르세요', 3000);
+            document.querySelectorAll('.pbtn[data-kind="clearall"]').forEach((b) => b.classList.add('on'));
+            setTimeout(() => {
+
+                document.querySelectorAll('.pbtn[data-kind="clearall"]').forEach((b) => b.classList.remove('on'));
+
+            }, 3000);
+
+            return;
+
+        }
+
+        clearArmed = 0;
+        document.querySelectorAll('.pbtn[data-kind="clearall"]').forEach((b) => b.classList.remove('on'));
+
+        if (radio) {
+
+            state.found = [];
+
+        } else {
+
+            engine.stop();
+            state.deck = 'stop';
+            state.files = [];
+            state.current = 0;
+            picks.clear();
+            pickAnchor = -1;
+
+        }
+
+        toast(n + '개를 모두 지웠습니다', 2500);
+        renderList();
+        update();
+        save();
+
+    }
+
+
     function pickRow(i, e) {
 
         const t = state.files[i];
@@ -3421,10 +3479,11 @@
 
     function buildPlButtons(cfg, parent) {
 
-        const boxes = cfg.boxes || [0, 1, 2, 3].map((i) => [cfg.x + i * cfg.step, cfg.y, cfg.w, cfg.h]);
+        const boxes = cfg.boxes || [0, 1, 2, 3, 4].map((i) => [cfg.x + i * cfg.step, cfg.y, cfg.w, cfg.h]);
         // 라디오 중에는 + 가 채널 찾기, 휴지통이 찾은 채널 삭제
         const radio = () => state.mode === 'radio';
         const defs = [
+            ['clearall', '재생목록 전체 삭제', clearAll],
             ['plus', '파일 추가', () => (radio() ? scanChannels() : addFiles())],
             ['trash', '선택한 곡 삭제', () => (radio() ? deleteFound() : deleteCurrent())],
             ['folder', '폴더 가져오기', addFolder],
@@ -3469,7 +3528,7 @@
         const btns = mk('div', '', null, head);
 
         btns.style.cssText = 'display:flex;gap:6px';
-        buildPlButtons({ boxes: [null, null, null, null] }, btns);
+        buildPlButtons({ boxes: [null, null, null, null, null] }, btns);
 
         const close = mk('button', 'pbtn', null, btns);
 
@@ -3838,6 +3897,10 @@
             } else if (b.dataset.kind === 'trash') {
 
                 t = radio ? '선택한 채널 삭제' : '선택한 곡 삭제';
+
+            } else if (b.dataset.kind === 'clearall') {
+
+                t = radio ? '찾은 채널 전체 삭제' : '재생목록 전체 삭제';
 
             }
 
