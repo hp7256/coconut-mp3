@@ -48,3 +48,12 @@ body.portrait input.yt{font-size:22px;padding-left:14px}
     box-shadow:0 0 8px 2px rgba(255,150,30,.8)}
 .amenu-line{height:2px;margin:10px 4px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.35),transparent);
     box-shadow:0 1px 0 rgba(255,255,255,.5)}
+
+/* 세로 화면: 재생목록 큰 창 위의 + · 휴지통 · 폴더 · 목록 · 닫기 버튼을 2배로 (손가락으로 누르기 쉽게) */
+body.portrait .biglist .bighead{height:68px !important}
+
+body.portrait .biglist .bighead > div{gap:12px !important}
+
+body.portrait .biglist .pbtn{width:68px;height:60px;border-radius:9px}
+
+body.portrait .biglist .pbtn svg{transform:scale(2)}

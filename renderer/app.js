@@ -3964,8 +3964,8 @@
 
         // 스킨에 큰 재생목록 자리가 따로 있으면 그것을 쓴다 (세로 스킨: 아래 끝까지, 줄 높게)
         const BL = skin.bigList || {};
-        const p = mk('div', 'big hidden', BL.box || skin.panel);
-        const head = mk('div', '', null, p);
+        const p = mk('div', 'big biglist hidden', BL.box || skin.panel);
+        const head = mk('div', 'bighead', null, p);
 
         head.style.cssText = 'display:flex;align-items:center;gap:10px;height:34px';
         head.innerHTML = '<span style="color:#fff;font-size:19px;font-weight:700">재생목록</span>';
