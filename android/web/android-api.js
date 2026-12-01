@@ -492,6 +492,17 @@
     // -----------------------------------------------------------
 
     const ROW_HOLD_MS = 450;
+
+    // 안드로이드 화면이 스스로 시작하는 끌기(꾹 누르면 생김)는 막는다: 손가락 끌기는 아래에서 직접 한다
+    document.addEventListener('dragstart', (e) => {
+
+        if (e.isTrusted) {
+
+            e.preventDefault();
+
+        }
+
+    }, true);
     let rowHold = null;          // 꾹 누르기 기다리는 중
     let rowMove = null;          // 끌고 있는 중 { row, over, dt }
 
@@ -703,7 +714,7 @@
         if (rowMove) {
 
             mouse('mouseup', start.el, e.changedTouches[0]);
-            rowEnd(e.type === 'touchend');
+            rowEnd(true);
             start = null;
 
             return;
