@@ -59,6 +59,56 @@
     // 작은 도우미
     // -----------------------------------------------------------
 
+    // -----------------------------------------------------------
+    // 휴대폰 앱: 스킨 그림의 음원 추출 버튼 지우기
+    // 링크 칸과 링크 재생 버튼 사이의 빈 바탕을 옆으로 늘려 두 버튼 자리를 덮고,
+    // 링크 재생 버튼 그림을 오른쪽 끝(추출 버튼 끝)으로 옮겨 다시 깐다
+    // -----------------------------------------------------------
+
+    function noExtract(y) {
+
+        const p = y.play;
+        const e = y.extract;
+        const f = y.field;
+        const sh = (e[0] + e[2]) - (p[0] + p[2]);
+        const top = Math.min(p[1], e[1]) - 3;
+        const bot = Math.max(p[1] + p[3], e[1] + e[3]) + 3;
+        const sx = f[0] + f[2] + 5;               // 바탕을 떠 올 빈 칸 (링크 칸 끝 ~ 재생 버튼 앞)
+        const sw = Math.max(4, p[0] - 5 - sx);
+        const cx = p[0] - 3;
+        const cw = (e[0] + e[2] + 3) - cx;
+        const k = cw / sw;                        // 빈 칸을 가로로 늘리는 배율
+
+        const back = mk('div', 'skinpatch', [cx, top, cw, bot - top]);
+
+        back.style.backgroundImage = 'url(' + skin.dir + 'skin.webp)';
+        back.style.backgroundRepeat = 'no-repeat';
+        back.style.backgroundSize = (skin.width * k) + 'px ' + skin.height + 'px';
+        back.style.backgroundPosition = (-sx * k) + 'px ' + (-top) + 'px';
+
+        // 링크 재생 버튼 그림 (그림자까지 조금 넉넉히)
+        const m = 3;
+        const btn = mk('div', 'skinpatch', [p[0] + sh - m, p[1] - m, p[2] + m * 2, p[3] + m * 2]);
+
+        btn.style.backgroundImage = 'url(' + skin.dir + 'skin.webp)';
+        btn.style.backgroundRepeat = 'no-repeat';
+        btn.style.backgroundSize = skin.width + 'px ' + skin.height + 'px';
+        btn.style.backgroundPosition = (-(p[0] - m)) + 'px ' + (-(p[1] - m)) + 'px';
+
+        const wide = (b) => [b[0], b[1], b[2] + sh, b[3]];
+        const move = (b) => [b[0] + sh, b[1], b[2], b[3]];
+
+        return Object.assign({}, y, {
+            field: wide(f),
+            input: wide(y.input),
+            clear: move(y.clear),
+            play: move(p),
+            extract: null
+        });
+
+    }
+
+
     function mk(tag, cls, box, parent) {
 
         const e = document.createElement(tag);
@@ -3289,7 +3339,15 @@
         }
 
         // 유튜브 바
-        const y = skin.yt;
+        let y = skin.yt;
+
+        // 휴대폰 앱 가로 스킨: 그림에 있는 음원 추출 버튼을 지우고,
+        // 링크 재생 버튼을 그 자리(오른쪽 끝)로 옮기고, 링크 칸을 그만큼 넓힌다
+        if (api.android && y.extract && !y.drawn && y.field) {
+
+            y = noExtract(y);
+
+        }
 
         // 링크 상자: 스킨 그림의 네모 칸을 덮고 둥근 사각으로 다시 그린다 (링크 그림 · ✕ 포함)
         if (y.field) {
