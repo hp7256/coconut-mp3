@@ -99,7 +99,7 @@
 
     window.api = {
         android: true,
-        // 가로 화면: 기본은 화면에 꽉 채운다 (≡ 메뉴에서 '원래 비율' 로 바꿀 수 있다)
+        // 세로 · 가로 화면: 기본은 화면에 꽉 채운다 (≡ 메뉴에서 '원래 비율' 로 바꿀 수 있다)
         get keepRatio() {
 
             return landFill() === false;
@@ -168,7 +168,7 @@
     // 안드로이드 기본 창 대신 스킨과 어울리는 금속판 메뉴를 화면 안에 그린다
     // -----------------------------------------------------------
 
-    // 가로 화면 꽉 채우기 설정 (휴대폰에만 저장)
+    // 화면 꽉 채우기 설정 (휴대폰에만 저장)
     function landFill() {
 
         try {
@@ -345,12 +345,13 @@
 
             items.push({ icon: 'skin', label: '스킨 1 · 라디오 붐박스', on: skin === 'skin1', act: () => fire('skin:change', 'skin1') });
             items.push({ icon: 'skin', label: '스킨 2 · MP3 & YouTube', on: skin === 'skin2', act: () => fire('skin:change', 'skin2') });
-            items.push('line');
-            items.push({ icon: 'fill', label: '화면 꽉 채우기', on: landFill(), act: () => setLandFill(true) });
-            items.push({ icon: 'fill', label: '원래 비율 (양옆 검게)', on: !landFill(), act: () => setLandFill(false) });
 
         }
 
+        // 화면 꽉 채우기 (세로 · 가로 같이)
+        items.push('line');
+        items.push({ icon: 'fill', label: '화면 꽉 채우기', on: landFill(), act: () => setLandFill(true) });
+        items.push({ icon: 'fill', label: '원래 비율 (남는 곳 검게)', on: !landFill(), act: () => setLandFill(false) });
         items.push('line');
         items.push({ icon: 'save', label: '재생목록 저장하기', act: () => fire('pl:menu', 'save') });
         items.push({ icon: 'load', label: '재생목록 불러오기', act: () => fire('pl:menu', 'load') });
