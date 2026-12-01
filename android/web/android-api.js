@@ -485,6 +485,105 @@
     }, true);
 
 
+    // -----------------------------------------------------------
+    // 재생목록 순서 바꾸기 (손가락)
+    // 줄을 잠깐 꾹 누르고 있다가 위아래로 끌어 놓는다
+    // 앱(app.js)의 끌어다 놓기(drag · drop) 신호를 그대로 만들어 보낸다
+    // -----------------------------------------------------------
+
+    const ROW_HOLD_MS = 450;
+    let rowHold = null;          // 꾹 누르기 기다리는 중
+    let rowMove = null;          // 끌고 있는 중 { row, over, dt }
+
+
+    function dragEv(type, el, x, y, dt) {
+
+        el.dispatchEvent(new DragEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: y,
+            dataTransfer: dt
+        }));
+
+    }
+
+
+    function rowStart(row, x, y) {
+
+        const dt = new DataTransfer();
+
+        rowMove = { row: row, over: null, dt: dt, x: x, y: y, list: row.parentElement };
+        dragEv('dragstart', row, x, y, dt);
+
+        if (navigator.vibrate) {
+
+            try {
+
+                navigator.vibrate(25);
+
+            } catch (e) {
+
+                // 진동이 안 되는 폰
+
+            }
+
+        }
+
+    }
+
+
+    function rowOver(x, y) {
+
+        const m = rowMove;
+
+        m.x = x;
+        m.y = y;
+
+        const el = document.elementFromPoint(x, y);
+        const row = el && el.closest ? el.closest('.row[draggable="true"]') : null;
+
+        if (row && row.parentElement === m.list) {
+
+            m.over = row;
+            dragEv('dragover', row, x, y, m.dt);
+
+        }
+
+        // 목록 위 · 아래 끝에 가까우면 저절로 넘긴다
+        const r = m.list.getBoundingClientRect();
+        const edge = Math.min(40, r.height / 4);
+
+        if (y < r.top + edge) {
+
+            m.list.scrollTop -= 12;
+
+        } else if (y > r.bottom - edge) {
+
+            m.list.scrollTop += 12;
+
+        }
+
+    }
+
+
+    function rowEnd(drop) {
+
+        const m = rowMove;
+
+        rowMove = null;
+
+        if (drop && m.over) {
+
+            dragEv('drop', m.over, m.x, m.y, m.dt);
+
+        }
+
+        dragEv('dragend', m.row, m.x, m.y, m.dt);
+
+    }
+
+
     document.addEventListener('touchstart', (e) => {
 
         lastTouch = Date.now();
@@ -517,6 +616,29 @@
         longFired = false;
         mouse('mousedown', e.target, t);
 
+        // 재생목록 줄: 꾹 누르면 순서 바꾸기
+        clearTimeout(rowHold);
+        rowHold = null;
+
+        const row = e.target.closest ? e.target.closest('.row[draggable="true"]') : null;
+
+        if (row) {
+
+            rowHold = setTimeout(() => {
+
+                rowHold = null;
+
+                if (start && !start.moved && start.el === e.target) {
+
+                    longFired = true;
+                    rowStart(row, start.x, start.y);
+
+                }
+
+            }, ROW_HOLD_MS);
+
+        }
+
         // 길게 누르기 메뉴는 쓰지 않는다 (메뉴는 ≡ 버튼으로)
         clearTimeout(longTimer);
 
@@ -535,10 +657,27 @@
 
         const t = e.touches[0];
 
+        // 재생목록 줄을 끌고 있으면 목록이 밀리지 않게 하고 놓을 자리만 보여 준다
+        if (rowMove) {
+
+            if (e.cancelable) {
+
+                e.preventDefault();
+
+            }
+
+            rowOver(t.clientX, t.clientY);
+
+            return;
+
+        }
+
         if (Math.abs(t.clientX - start.x) > MOVE_PX || Math.abs(t.clientY - start.y) > MOVE_PX) {
 
             start.moved = true;
             clearTimeout(longTimer);
+            clearTimeout(rowHold);
+            rowHold = null;
 
         }
 
@@ -558,6 +697,18 @@
 
         lastTouch = Date.now();
         clearTimeout(longTimer);
+        clearTimeout(rowHold);
+        rowHold = null;
+
+        if (rowMove) {
+
+            mouse('mouseup', start.el, e.changedTouches[0]);
+            rowEnd(e.type === 'touchend');
+            start = null;
+
+            return;
+
+        }
 
         if (!start) {
 
