@@ -99,12 +99,7 @@
 
     window.api = {
         android: true,
-        // 세로 · 가로 화면: 기본은 화면에 꽉 채운다 (≡ 메뉴에서 '원래 비율' 로 바꿀 수 있다)
-        get keepRatio() {
-
-            return landFill() === false;
-
-        },
+        keepRatio: true,
         portraitSkin: 'p2',                // 기본 세로 스킨: 카세트 데크
         version: A ? A.version() : '',
         fileUrl: (p) => (A ? A.mediaUrl(p) : p),
@@ -168,41 +163,7 @@
     // 안드로이드 기본 창 대신 스킨과 어울리는 금속판 메뉴를 화면 안에 그린다
     // -----------------------------------------------------------
 
-    // 화면 꽉 채우기 설정 (휴대폰에만 저장)
-    function landFill() {
-
-        try {
-
-            return localStorage.getItem('landFill') !== '0';
-
-        } catch (e) {
-
-            return true;
-
-        }
-
-    }
-
-
-    function setLandFill(on) {
-
-        try {
-
-            localStorage.setItem('landFill', on ? '1' : '0');
-
-        } catch (e) {
-
-            // 저장이 안 되면 이번에만 적용
-
-        }
-
-        window.dispatchEvent(new Event('resize'));
-
-    }
-
-
     const ICON = {
-        fill: '<svg viewBox="0 0 24 24"><path d="M3 9V4h5M21 9V4h-5M3 15v5h5M21 15v5h-5"/></svg>',
         skin: '<svg viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M7 6h10"/></svg>',
         save: '<svg viewBox="0 0 24 24"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>',
         load: '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v11H3z"/><path d="M12 18v-6M9 15l3-3 3 3"/></svg>',
@@ -348,10 +309,6 @@
 
         }
 
-        // 화면 꽉 채우기 (세로 · 가로 같이)
-        items.push('line');
-        items.push({ icon: 'fill', label: '화면 꽉 채우기', on: landFill(), act: () => setLandFill(true) });
-        items.push({ icon: 'fill', label: '원래 비율 (남는 곳 검게)', on: !landFill(), act: () => setLandFill(false) });
         items.push('line');
         items.push({ icon: 'save', label: '재생목록 저장하기', act: () => fire('pl:menu', 'save') });
         items.push({ icon: 'load', label: '재생목록 불러오기', act: () => fire('pl:menu', 'load') });
