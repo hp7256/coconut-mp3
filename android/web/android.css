@@ -92,3 +92,10 @@ body.portrait .artbox{border-radius:12px}
 .skinpatch{pointer-events:none}
 .hs.tapnear,.mb.tapnear{filter:brightness(1.35)}
 .row{-webkit-user-drag:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* 폰 도움말: 화면 전체 · 큰 글자 (스킨 크기와 상관없이) */
+.helpbox.phone{position:fixed;left:10px;right:10px;top:10px;bottom:10px;z-index:1000;padding:16px 18px;font-size:16px;line-height:1.45;border-radius:14px}
+.helpbox.phone .helphead b{font-size:20px}
+.helpbox.phone .helphead span{font-size:14px}
+.helpbox.phone th{padding:9px 14px 9px 0;font-size:16px}
+.helpbox.phone td{padding:9px 0;font-size:16px}
+body.portrait .helpbox.phone th{white-space:normal;word-break:keep-all;width:92px}

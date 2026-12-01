@@ -140,6 +140,26 @@
         log: send('log'),
         pcmUrl: (u) => u.replace('/media?', '/pcm?').replace('/radio?', '/pcmradio?'),
         onMediaKey: on('media:key'),
+        // 볼륨 노브 = 폰 미디어 볼륨
+        sysVolGet: ask('sysVolGet'),
+        sysVolSet: send('sysVolSet'),
+        onSysVol: on('sysvol'),
+        // 폰 도움말 (PC 도움말은 키보드 · 마우스 설명이라 따로)
+        helpRows: [
+            ['모드', 'MP3 · YouTube · 라디오 · 폴더 · 재생목록 버튼 (버튼 바로 옆을 눌러도 눌림)'],
+            ['재생 버튼', 'PLAY · PAUSE · STOP · REC · PREV · REW · FF · NEXT · EJECT'],
+            ['볼륨', '볼륨 노브를 손가락으로 돌리기 · 폰 볼륨 버튼과 같이 움직임'],
+            ['주파수', '튜닝 노브 돌리기 · ◀ ▶ 버튼 · 눈금판 누르기 · FM / AM 버튼'],
+            ['유튜브', '유튜브 앱에서 공유 → 링크 복사 → 붙여넣기 → 링크 재생'],
+            ['곡 고르기', '목록 줄을 한 번 누르면 고르기, 두 번 누르면 재생'],
+            ['순서 바꾸기', '목록 줄을 꾹 누르고 있다가 (진동) 위아래로 끌어 놓기'],
+            ['곡 지우기', '줄을 고르고 휴지통 버튼'],
+            ['녹음', 'REC → 재생 중인 소리 또는 마이크 고르기 → REC 한 번 더 누르면 저장 (음악/cocoNut)'],
+            ['재생목록', '≡ 메뉴 → 재생목록 저장하기 · 불러오기 (음악/cocoNut/재생목록)'],
+            ['스킨', '≡ 메뉴에서 고르기 · 폰을 가로로 돌리면 가로 스킨'],
+            ['화면 내리기', '≡ 메뉴 → 화면 내리기 (소리는 계속) · 알림창에서 재생 · 멈춤'],
+            ['닫기', '이 창을 누르면 닫힘']
+        ],
         radioUrl: (src) => 'https://appassets.androidplatform.net/radio?id=' + encodeURIComponent(src) + '&t=' + Date.now(),
         radioCheck: ask('radioCheck'),
         coverPick: ask('coverPick'),

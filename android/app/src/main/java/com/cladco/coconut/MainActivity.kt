@@ -4,9 +4,13 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -35,6 +39,17 @@ class MainActivity : Activity() {
 
     lateinit var web: WebView
     lateinit var bridge: Bridge
+
+    // 폰 볼륨 버튼으로 볼륨이 바뀌면 앱 볼륨 노브도 따라 돌게 알려 준다
+    private val volWatch = object : ContentObserver(Handler(Looper.getMainLooper())) {
+
+        override fun onChange(selfChange: Boolean) {
+
+            bridge.emit("sysvol", bridge.sysVol())
+
+        }
+
+    }
     private lateinit var assets: WebViewAssetLoader
 
 
@@ -80,6 +95,7 @@ class MainActivity : Activity() {
         s.displayZoomControls = false
 
         bridge = Bridge(this)
+        contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volWatch)
         web.addJavascriptInterface(bridge, "Android")
         web.webChromeClient = WebChromeClient()
 
@@ -250,6 +266,16 @@ class MainActivity : Activity() {
 
 
     override fun onDestroy() {
+
+        try {
+
+            contentResolver.unregisterContentObserver(volWatch)
+
+        } catch (e: Exception) {
+
+            // 이미 풀렸음
+
+        }
 
         MicRecorder.close()
         PlayService.stopNow()

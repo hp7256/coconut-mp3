@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -341,6 +342,33 @@ class Bridge(private val act: MainActivity) {
             "plMenuPopup" -> {
 
                 plMenu()
+                reply(id, null)
+
+            }
+
+            // 폰 미디어 볼륨 (볼륨 노브 = 폰 볼륨)
+            "sysVolGet" -> reply(id, sysVol())
+
+            "sysVolSet" -> {
+
+                val am = act.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                val v = Math.round(args.optDouble(0, 0.5) * max).toInt().coerceIn(0, max)
+
+                if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != v) {
+
+                    try {
+
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0)
+
+                    } catch (e: Exception) {
+
+                        Log.w("볼륨 바꾸기 실패: " + e.message)
+
+                    }
+
+                }
+
                 reply(id, null)
 
             }
@@ -1144,6 +1172,18 @@ class Bridge(private val act: MainActivity) {
     private fun reply(id: Int, value: Any?) {
 
         send("window.__androidReply(" + id + "," + JSONObject.quote(json(value)) + ")")
+
+    }
+
+
+    // 폰 미디어 볼륨: { v: 0~1, step: 한 칸 크기 }
+    fun sysVol(): JSONObject {
+
+        val am = act.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+
+        return JSONObject().put("v", cur.toDouble() / max).put("step", 1.0 / max)
 
     }
 
