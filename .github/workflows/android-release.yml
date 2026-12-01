@@ -51,6 +51,21 @@ jobs:
             - uses: gradle/actions/setup-gradle@v4
               if: steps.ver.outputs.skip == '0'
 
+            # 늘 같은 서명 열쇠로 만든다 (열쇠가 바뀌면 폰에서 '패키지 충돌'로 업데이트가 안 됨)
+            - name: 서명 열쇠 꺼내기
+              if: steps.ver.outputs.skip == '0'
+              env:
+                  KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+              run: |
+                  if [ -z "$KEY" ]; then
+
+                      echo "::error::저장소 비밀값 ANDROID_KEYSTORE_B64 가 없습니다. 서명 열쇠를 넣어야 APK 를 올립니다."
+                      exit 1
+
+                  fi
+
+                  echo "$KEY" | base64 -d > android/app/coconut.keystore
+
             - name: APK 만들기
               if: steps.ver.outputs.skip == '0'
               working-directory: android

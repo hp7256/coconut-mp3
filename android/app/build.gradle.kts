@@ -25,7 +25,34 @@ android {
 
     }
 
+    // 서명 열쇠 고정: 빌드할 때마다 새 열쇠가 생기면 폰에서 "패키지 충돌"로 업데이트 설치가 안 된다
+    // 열쇠 파일(coconut.keystore)은 저장소에 올리지 않고, GitHub 비밀값(ANDROID_KEYSTORE_B64)에서 꺼내 쓴다
+    val fixedKey = file("coconut.keystore")
+
+    signingConfigs {
+
+        getByName("debug") {
+
+            if (fixedKey.exists()) {
+
+                storeFile = fixedKey
+                storePassword = System.getenv("ANDROID_KEY_PASS") ?: "coconut"
+                keyAlias = "coconut"
+                keyPassword = System.getenv("ANDROID_KEY_PASS") ?: "coconut"
+
+            }
+
+        }
+
+    }
+
     buildTypes {
+
+        debug {
+
+            signingConfig = signingConfigs.getByName("debug")
+
+        }
 
         release {
 

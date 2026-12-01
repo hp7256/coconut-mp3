@@ -406,6 +406,20 @@ class Bridge(private val act: MainActivity) {
             .setTitle("문제 기록 (버전 " + BuildConfig.VERSION_NAME + ")")
             .setMessage(text)
             .setPositiveButton("닫기", null)
+            .setNegativeButton("기록 지우기") { _, _ ->
+
+                try {
+
+                    f?.delete()
+                    Toast.makeText(act, "문제 기록을 지웠습니다", Toast.LENGTH_SHORT).show()
+
+                } catch (e: Exception) {
+
+                    Toast.makeText(act, "지우지 못했습니다", Toast.LENGTH_SHORT).show()
+
+                }
+
+            }
             .show()
 
     }
