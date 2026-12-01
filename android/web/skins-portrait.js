@@ -47,8 +47,8 @@ window.SKINS.p1 = {
         AM: [236, 266, 113, 35]
     },
     dial: { box: [370, 192, 501, 116], fm0: 438, fmStep: 19.125, ox: 404, k: 0.4873 },
-    tuningKnob: { img: 'knobT.png', x: 222, y: 1187, s: 119, zero: 0 },
-    volumeKnob: { img: 'knobV.png', x: 571, y: 1187, s: 119 },
+    tuningKnob: { img: 'knobT.png', x: 222, y: 1187, s: 119, zero: 0, ring: 'ringT.png', ringS: 144 },     // 테는 따로 (tools/cut-rings.py)
+    volumeKnob: { img: 'knobV.png', x: 571, y: 1187, s: 119, ring: 'ringV.png', ringS: 144 },
     art: [31, 668, 334, 328],         // 검은 테두리까지 덮는다 (둥근 모서리는 android.css)
     artImg: 'art.webp',               // 앨범 칸 기본 사진 (사진을 넣으면 그 사진이 덮는다)
     yt: {
@@ -150,8 +150,8 @@ window.SKINS.p2 = {
     freq: { box: [370, 1271, 235, 40] },
     tuneDown: [377, 1328, 81, 42],
     tuneUp: [517, 1328, 86, 42],
-    tuningKnob: { img: 'knobT.png', x: 205, y: 1267, s: 110, zero: 0 },
-    volumeKnob: { img: 'knobV.png', x: 364, y: 1458, s: 210 },
+    tuningKnob: { img: 'knobT.png', x: 205, y: 1267, s: 110, zero: 0, ring: 'ringT.png', ringS: 164 },     // 테는 따로 (tools/cut-rings.py)
+    volumeKnob: { img: 'knobV.png', x: 364, y: 1458, s: 210, ring: 'ringV.png', ringS: 252 },
     reels: [
         { img: 'reelL.png', x: 174, y: 847, s: 86 },
         { img: 'reelR.png', x: 375, y: 847, s: 86 }
