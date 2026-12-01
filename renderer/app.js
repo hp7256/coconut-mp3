@@ -2669,10 +2669,12 @@
         }
 
         const p = skin.panel;
-        const box = mk('div', 'helpbox', [p[0], p[1], p[2], p[3]]);
-        let html = '<div class="helphead"><b>도움말</b><span>F1 · Esc 로 닫기</span></div><table>';
+        // 휴대폰: 화면 전체에 큰 글자로, 손가락 사용법
+        const phone = !!api.helpRows;
+        const box = phone ? mk('div', 'helpbox phone', null, document.body) : mk('div', 'helpbox', [p[0], p[1], p[2], p[3]]);
+        let html = '<div class="helphead"><b>도움말</b><span>' + (phone ? '누르면 닫기' : 'F1 · Esc 로 닫기') + '</span></div><table>';
 
-        for (const h of HELP) {
+        for (const h of (phone ? api.helpRows : HELP)) {
 
             html += '<tr><th>' + h[0] + '</th><td>' + h[1] + '</td></tr>';
 
@@ -4108,9 +4110,56 @@
     function setVolume(v) {
 
         state.volume = Math.max(0, Math.min(100, v));
-        engine.setVolume(state.volume / 100);
+        applyVolume();
         update();
         save();
+
+    }
+
+
+    // 휴대폰: 볼륨 노브가 폰 미디어 볼륨을 바꾸고, 앱 소리는 늘 최대로
+    function applyVolume() {
+
+        if (api.sysVolSet) {
+
+            engine.setVolume(1);
+            api.sysVolSet(state.volume / 100);
+
+        } else {
+
+            engine.setVolume(state.volume / 100);
+
+        }
+
+    }
+
+
+    // 폰 볼륨 버튼으로 바뀌면 노브를 따라 돌린다 (한 칸 넘게 차이 날 때만: 노브 돌리는 중 흔들림 방지)
+    function syncSysVol(r) {
+
+        if (!r) {
+
+            return;
+
+        }
+
+        const v = Math.round(r.v * 100);
+
+        if (Math.abs(v - state.volume) > r.step * 100) {
+
+            state.volume = v;
+            engine.setVolume(1);
+            update();
+            save();
+
+        }
+
+    }
+
+
+    if (api.onSysVol) {
+
+        api.onSysVol(syncSysVol);
 
     }
 
@@ -4603,7 +4652,25 @@
         }
 
         state.current = Math.min(state.current, Math.max(0, state.files.length - 1));
-        engine.setVolume(state.volume / 100);
+
+        // 휴대폰: 처음 볼륨은 지금 폰 볼륨으로
+        if (api.sysVolGet) {
+
+            const r = await api.sysVolGet();
+
+            if (r) {
+
+                state.volume = Math.round(r.v * 100);
+
+            }
+
+            engine.setVolume(1);
+
+        } else {
+
+            engine.setVolume(state.volume / 100);
+
+        }
         engine.setEq(state.gains, state.eqOn);
         build();
         requestAnimationFrame(frame);
