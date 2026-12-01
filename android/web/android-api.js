@@ -406,6 +406,85 @@
     }
 
 
+    // -----------------------------------------------------------
+    // 손가락 터치 넓히기
+    // 버튼이 작아서 버튼 바로 옆(그림 바탕)을 눌러도, 가까운 버튼이 눌린 것으로 친다
+    // -----------------------------------------------------------
+
+    const NEAR_PX = 18;          // 화면 기준 거리 (이 안에 있는 가장 가까운 버튼)
+    let nearTap = null;
+
+
+    // 스킨 바탕 그림(빈 곳)을 누른 때만 (목록 · 앨범 · 눈금창 등 제 할 일이 있는 곳은 그대로)
+    function bare(el) {
+
+        return !!(el && el.classList && (el.classList.contains('skin') || el.classList.contains('cone')));
+
+    }
+
+
+    function nearest(x, y) {
+
+        let best = null;
+        let bestD = NEAR_PX;
+
+        for (const b of document.querySelectorAll('button.hs, button.mb')) {
+
+            const r = b.getBoundingClientRect();
+
+            if (r.width === 0 || r.height === 0 || b.disabled || b.closest('.hidden')) {
+
+                continue;
+
+            }
+
+            // 다른 창(메뉴 · 패널)에 가려진 버튼은 건너뛴다
+            const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+
+            if (!top || (top !== b && !b.contains(top))) {
+
+                continue;
+
+            }
+
+            const dx = Math.max(r.left - x, 0, x - r.right);
+            const dy = Math.max(r.top - y, 0, y - r.bottom);
+            const d = Math.hypot(dx, dy);
+
+            if (d < bestD) {
+
+                bestD = d;
+                best = b;
+
+            }
+
+        }
+
+        return best;
+
+    }
+
+
+    document.addEventListener('click', (e) => {
+
+        const n = nearTap;
+
+        nearTap = null;
+
+        if (n && e.target === n.el && Date.now() - n.t < 1500) {
+
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            n.near.classList.add('tapnear');
+            setTimeout(() => n.near.classList.remove('tapnear'), 160);
+            n.near.click();
+
+        }
+
+    }, true);
+
+
     document.addEventListener('touchstart', (e) => {
 
         lastTouch = Date.now();
@@ -419,6 +498,20 @@
         }
 
         const t = e.touches[0];
+
+        nearTap = null;
+
+        if (bare(e.target)) {
+
+            const n = nearest(t.clientX, t.clientY);
+
+            if (n) {
+
+                nearTap = { el: e.target, near: n, t: Date.now() };
+
+            }
+
+        }
 
         start = { x: t.clientX, y: t.clientY, el: e.target, moved: false };
         longFired = false;

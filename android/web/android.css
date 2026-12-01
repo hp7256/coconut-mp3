@@ -89,3 +89,5 @@ body.portrait .artbox{border-radius:12px}
 .amenu-txt small{display:block;margin-top:2px;font:500 13px 'Segoe UI',sans-serif;color:#a9abae}
 
 .amenu-item.on .amenu-txt small{color:#d99a3c}
+.skinpatch{pointer-events:none}
+.hs.tapnear,.mb.tapnear{filter:brightness(1.35)}
