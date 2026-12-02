@@ -460,7 +460,7 @@
 
     let pendingPl = null;               // 꺼내기 창에서 고른 재생목록 (불러오기가 바로 쓴다)
 
-    const DOOR = [68, 773, 499, 217];   // 세로 스킨 1 그림의 카세트 문 자리
+    const DOOR = [22, 725, 576, 270];   // 세로 스킨 1 그림의 카세트 데크 칸 (문 + 이름판)
     const ARM = { img: 'arm.webp', box: [265, 65, 166.5, 188], pivot: '162.5px -6px', rest: -18 };   // 턴테이블 안 바늘 팔 (반 크기 좌표)
 
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -511,11 +511,7 @@
 
             }
 
-            // 안쪽 테이프 (OLD POPS 라벨이 보이는 윗부분): 문이 열리면 살짝 올라온다
-            const tape = document.createElement('div');
-
-            tape.className = 'ctape';
-            hole.appendChild(tape);
+            door.style.backgroundPosition = -DOOR[0] + 'px ' + -DOOR[1] + 'px';
 
         }
 
@@ -527,24 +523,24 @@
 
             open: async () => {
 
-                // 문 그림을 릴 위에 덮고, 문을 천천히 앞으로 젖힌다 → 테이프가 올라온다
+                // 닫힌 데크 그림(문)을 덮고 천천히 앞으로 젖힌다. 뒤에는 열린 데크 그림 (테이프가 올라온 모습)
                 hole.classList.add('show');
                 door.classList.add('show');
                 reels.forEach((r) => (r.style.visibility = 'hidden'));
                 await wait(30);
                 door.classList.add('open');
-                hole.classList.add('open');
-                await wait(2000);
+                await wait(1900);
+                door.classList.add('gone');
+                await wait(350);
 
             },
 
             close: async () => {
 
-                // 테이프가 먼저 내려가고 문이 닫힌다
-                hole.classList.remove('open');
-                await wait(500);
+                door.classList.remove('gone');
+                await wait(250);
                 door.classList.remove('open');
-                await wait(1500);
+                await wait(1600);
                 hole.classList.remove('show');
                 door.classList.remove('show');
                 reels.forEach((r) => (r.style.visibility = ''));
@@ -604,7 +600,7 @@
 
 
     // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
-    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/door.webp', 'skins/p2/tape.webp']) {
+    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/deck-open.webp']) {
 
         new Image().src = f;
 
