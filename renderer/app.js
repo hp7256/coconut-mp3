@@ -393,128 +393,167 @@
     // -----------------------------------------------------------
 
     // 작은 창: 이름 묻기 (확인 → 이름, 취소 → null)
-    function askName(text, def, okLabel) {
+    // -----------------------------------------------------------
+    // 금속판 작은 창 (휴대폰 메뉴와 같은 그림): 이름 묻기 · 재생목록 고르기
+    // -----------------------------------------------------------
+
+    function metalBox(title, onClose) {
+
+        const wrap = document.createElement('div');
+        const box = document.createElement('div');
+        const head = document.createElement('div');
+
+        wrap.className = 'amenu';
+        box.className = 'amenu-box';
+        head.className = 'amenu-head';
+        head.innerHTML = '<span class="amenu-logo">' + title + '</span><button type="button" class="amenu-x" aria-label="닫기">✕</button>';
+        box.appendChild(head);
+        wrap.appendChild(box);
+
+        let closed = false;
+
+        const close = (chosen) => {
+
+            if (closed) {
+
+                return;
+
+            }
+
+            closed = true;
+            document.removeEventListener('keydown', onKey, true);
+            wrap.classList.remove('show');
+            setTimeout(() => wrap.remove(), 160);
+
+            if (!chosen && onClose) {
+
+                onClose();
+
+            }
+
+        };
+
+        const onKey = (e) => {
+
+            if (e.key === 'Escape') {
+
+                e.preventDefault();
+                e.stopPropagation();
+                close(false);
+
+            }
+
+        };
+
+        head.querySelector('.amenu-x').addEventListener('click', () => close(false));
+
+        wrap.addEventListener('click', (e) => {
+
+            if (e.target === wrap) {
+
+                close(false);
+
+            }
+
+        });
+
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(wrap);
+        requestAnimationFrame(() => wrap.classList.add('show'));
+
+        return { box: box, close: close };
+
+    }
+
+
+    // 이름 묻기 → 적은 이름, 취소하면 null
+    function askName(title, def, okLabel) {
 
         return new Promise((resolve) => {
 
-            const back = document.createElement('div');
+            const m = metalBox(title, () => resolve(null));
+            const inp = document.createElement('input');
+            const row = document.createElement('div');
 
-            back.className = 'pk-back';
-            back.innerHTML = '<div class="pk-askwin"><div class="pk-asktext"></div><input class="pk-name" type="text">'
-                + '<div class="pk-btns"><span class="pk-gap"></span>'
-                + '<button type="button" class="pk-btn" data-a="cancel">취소</button>'
-                + '<button type="button" class="pk-btn pk-ok" data-a="ok"></button></div></div>';
-            back.querySelector('.pk-asktext').textContent = text;
-            back.querySelector('.pk-ok').textContent = okLabel;
+            inp.type = 'text';
+            inp.className = 'amenu-input';
+            inp.value = def;
+            inp.maxLength = 80;
+            inp.spellcheck = false;
+            row.className = 'amenu-btns';
+            row.innerHTML = '<button type="button" class="amenu-item amenu-cancel">취소</button>'
+                + '<button type="button" class="amenu-item on amenu-ok"></button>';
+            row.querySelector('.amenu-ok').textContent = okLabel;
+            m.box.appendChild(inp);
+            m.box.appendChild(row);
 
-            const input = back.querySelector('.pk-name');
+            const ok = () => {
 
-            input.value = def;
-            document.body.appendChild(back);
-            input.focus();
-            input.select();
-
-            const done = (ok) => {
-
-                back.remove();
-                resolve(ok ? input.value.trim() || def : null);
+                m.close(true);
+                resolve(inp.value.trim() || def);
 
             };
 
-            input.addEventListener('keydown', (e) => {
+            row.querySelector('.amenu-ok').addEventListener('click', ok);
+            row.querySelector('.amenu-cancel').addEventListener('click', () => m.close(false));
+
+            inp.addEventListener('keydown', (e) => {
 
                 if (e.key === 'Enter') {
 
                     e.preventDefault();
-                    done(true);
-
-                } else if (e.key === 'Escape') {
-
-                    e.preventDefault();
-                    done(false);
+                    ok();
 
                 }
 
             });
 
-            back.addEventListener('click', (e) => {
+            setTimeout(() => {
 
-                const b = e.target.closest('button');
+                inp.focus();
+                inp.select();
 
-                if (b) {
-
-                    done(b.dataset.a === 'ok');
-
-                } else if (e.target === back) {
-
-                    done(false);
-
-                }
-
-            });
+            }, 60);
 
         });
 
     }
 
 
-    // 작은 창: 저장해 둔 재생목록 고르기 (최근 것부터, 맨 끝은 "다른 곳에서 찾기...")
+    // 저장해 둔 재생목록 고르기 (최근 것부터, 맨 끝은 "다른 곳에서 찾기...") → 파일, 'other', 취소하면 null
     function choosePlaylist(list) {
 
         return new Promise((resolve) => {
 
-            const back = document.createElement('div');
+            const m = metalBox('재생목록 불러오기 <small>내 음악\\cocoNut\\재생목록</small>', () => resolve(null));
+            const LIST_ICO = '<svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 14v6M15 17h6"/></svg>';
+            const DIR_ICO = '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
 
-            back.className = 'pk-back';
-            back.innerHTML = '<div class="pk-askwin pl-choose"><div class="pk-asktext">불러올 재생목록을 고르세요</div><div class="pk-list"></div>'
-                + '<div class="pk-btns"><span class="pk-gap"></span><button type="button" class="pk-btn" data-a="cancel">취소</button></div></div>';
+            const add = (label, value, ico, cls) => {
 
-            const box = back.querySelector('.pk-list');
-            const add = (label, value, i, extra) => {
+                const b = document.createElement('button');
 
-                const r = document.createElement('div');
+                b.type = 'button';
+                b.className = 'amenu-item' + (cls || '');
+                b.innerHTML = '<span class="amenu-ico">' + ico + '</span><span class="amenu-txt"></span>';
+                b.querySelector('.amenu-txt').textContent = label;
+                b.addEventListener('click', () => {
 
-                r.className = 'pk-row' + (i % 2 ? ' alt' : '') + (extra || '');
-                r.textContent = label;
-                r.addEventListener('click', () => done(value));
-                box.appendChild(r);
+                    m.close(true);
+                    resolve(value);
 
-            };
-
-            list.forEach((x, i) => add(x.name, x.file, i));
-            add('다른 곳에서 찾기...', 'other', list.length, ' pl-other');
-            document.body.appendChild(back);
-
-            const done = (v) => {
-
-                back.remove();
-                document.removeEventListener('keydown', onKey, true);
-                resolve(v);
+                });
+                m.box.appendChild(b);
 
             };
 
-            const onKey = (e) => {
+            list.forEach((x) => add(x.name, x.file, LIST_ICO, ' pl-row'));
 
-                if (e.key === 'Escape') {
+            const line = document.createElement('div');
 
-                    e.preventDefault();
-                    e.stopPropagation();
-                    done(null);
-
-                }
-
-            };
-
-            document.addEventListener('keydown', onKey, true);
-            back.addEventListener('click', (e) => {
-
-                if (e.target.closest('button') || e.target === back) {
-
-                    done(null);
-
-                }
-
-            });
+            line.className = 'amenu-line';
+            m.box.appendChild(line);
+            add('다른 곳에서 찾기...', 'other', DIR_ICO, ' pl-other');
 
         });
 
@@ -532,7 +571,7 @@
         }
 
         // 폴더는 묻지 않고 이름만: 내 음악\cocoNut\재생목록 에 저장 (같은 이름이면 덮어씀)
-        const name = await askName('재생목록 이름 (내 음악\\cocoNut\\재생목록 에 저장, 같은 이름이면 덮어씁니다)', '내 재생목록', '저장');
+        const name = await askName('재생목록 저장 <small>내 음악\\cocoNut\\재생목록</small>', '내 재생목록', '저장');
 
         if (name === null) {
 
