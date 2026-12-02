@@ -121,17 +121,19 @@ window.SKINS = {
         modes: [
             // 두 스킨 같은 순서: MP3 → YouTube → 라디오 → FM/AM → 스킨 변경
             // (폴더 가져오기 · 재생목록은 재생목록 칸 위 버튼으로)
-            // 스킨 1 처럼 비슷한 크기 칸 (MP3 · YouTube / 라디오 · FM+AM / 스킨 변경)
-            { id: 'mp3', label: 'MP3', icon: 'note', box: [67, 156, 90, 86], sq: true },
-            { id: 'yt', label: 'YouTube', icon: 'yt', box: [166, 156, 90, 86], sq: true },
-            { id: 'radio', label: '라디오', icon: 'radio', box: [67, 250, 90, 86], sq: true },
-            { id: 'skin', label: '스킨 변경', icon: 'skin', box: [67, 344, 189, 50] }
+            // 스킨 1 과 같은 6칸 (전원 · 스킨 변경 / MP3 · YouTube / 라디오 · FM+AM 위아래)
+            { id: 'mp3', label: 'MP3', icon: 'note', box: [67, 238, 90, 74], sq: true },
+            { id: 'yt', label: 'YouTube', icon: 'yt', box: [166, 238, 90, 74], sq: true },
+            { id: 'radio', label: '라디오', icon: 'radio', box: [67, 320, 90, 74], sq: true },
+            { id: 'skin', label: '스킨 변경', icon: 'skin', box: [166, 156, 90, 74], sq: true }
         ],
+        powerButton: [67, 156, 90, 74],
+        powerLed: [73, 162],
         art: [406, 441, 270, 263],          // 앨범 사진 칸: 검은 테두리까지 덮는다 (더블클릭해서 사진 바꾸기)
         artImg: 'album.jpg',                // 기본 사진 (스킨 그림의 앨범 자리를 덮음)
         bands: {
-            FM: [166, 250, 90, 39],
-            AM: [166, 297, 90, 39]
+            FM: [166, 320, 90, 35],
+            AM: [166, 359, 90, 35]
         },
         // 볼륨 · 튜닝 노브: 같은 크기로 한 줄 (표시창을 130 줄여서 자리를 만듦)
         volumeKnob: { img: 'knob.png', x: 1196.5, y: 176.5, s: 111, ring: 'ring.png', ringS: 200 },
