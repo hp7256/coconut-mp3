@@ -343,3 +343,8 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
 /* 재생목록 불러오기 고르기 창 */
 .pl-choose .pk-list{max-height:260px;margin-bottom:12px;border:1px solid #333;border-radius:5px}
 .pl-choose .pk-row.pl-other{color:#ffbf47}
+
+.mb.sq{flex-direction:column;justify-content:center;gap:6px;padding:0;white-space:normal;text-align:center;line-height:1.1;font-size:16px}
+.mb.sq svg{transform:scale(1.45);margin-bottom:6px}
+.mb.sq .ytico{transform:scale(1.45);margin-bottom:6px}
+.mb.sq .ytico svg{transform:none;margin:0}
