@@ -4152,18 +4152,30 @@
         // 링크 칸 오른쪽 작은 표시: 어느 사이트 링크인지 (유튜브가 아닐 때만)
         ui.site = mk('span', 'sitechip hidden', [Math.min(y.input[0] + y.input[2], y.clear[0]) - 104, y.input[1] + 4, 96, y.input[3] - 8]);
 
-        // 링크 칸에 붙여넣기: 믹스 · 재생목록이면 바로 불러오기 시작
-        ui.url.addEventListener('paste', () => {
+        // 링크 칸에 붙여넣기: 링크면 칸에 있던 글자(지금 곡의 링크 등)를 지우고 새 링크로 바꾼다
+        // (재생 중에는 지금 곡 링크가 칸에 있어서, 그 뒤에 이어 붙으면 새 링크가 안 들어갔다)
+        // 믹스 · 재생목록이면 바로 불러오기 시작
+        ui.url.addEventListener('paste', (e) => {
+
+            const pasted = ((e.clipboardData && e.clipboardData.getData('text')) || '').trim();
+
+            if (isLink(pasted) && !/\s/.test(pasted)) {
+
+                e.preventDefault();
+                ui.url.value = pasted;
+
+            }
 
             setTimeout(() => {
 
                 const v = ui.url.value.trim();
 
+                state.url = v;
+                showSite();
+
                 if (isYtList(v)) {
 
                     lastClip = v;
-                    state.url = v;
-                    showSite();
                     playYtList(v);
 
                 } else if (api.android && okLink(v)) {
