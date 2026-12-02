@@ -167,7 +167,14 @@
         coverGet: ask('coverGet'),
         onCoverMenu: on('cover:menu'),
         filesDropped: () => Promise.resolve(null),
-        plSave: ask('plSave'),
+        // 재생목록 저장: 이름은 금속 창에서 묻고 저장은 앱(Kotlin)이
+        plSave: async (items, name) => {
+
+            const n = name || await askName('재생목록 저장 <small>음악/cocoNut/재생목록</small>', '내 재생목록');
+
+            return n === null ? null : call('plSave', items, n);
+
+        },
         plMenuPopup: () => showPlMenu(),
         plLoad: ask('plLoad'),
         onPlMenu: on('pl:menu'),
@@ -303,6 +310,78 @@
         document.body.appendChild(wrap);
         menuEl = wrap;
         requestAnimationFrame(() => wrap.classList.add('show'));
+
+        return box;
+
+    }
+
+
+    // 이름 묻기 창 (메뉴와 같은 금속 그림) → 고른 이름, 취소하면 null
+    function askName(title, def) {
+
+        return new Promise((resolve) => {
+
+            let done = false;
+
+            const finish = (v) => {
+
+                if (done) {
+
+                    return;
+
+                }
+
+                done = true;
+                resolve(v);
+
+            };
+
+            const box = openMenu(title, [], () => finish(null));
+            const wrap = box.parentElement;
+            const inp = document.createElement('input');
+            const row = document.createElement('div');
+
+            inp.type = 'text';
+            inp.className = 'amenu-input';
+            inp.value = def;
+            inp.maxLength = 80;
+            row.className = 'amenu-btns';
+            row.innerHTML = '<button type="button" class="amenu-item amenu-cancel">취소</button>'
+                + '<button type="button" class="amenu-item on amenu-ok">저장</button>';
+            box.appendChild(inp);
+            box.appendChild(row);
+
+            const ok = () => {
+
+                const v = inp.value.trim();
+
+                wrap.chosen = true;
+                closeMenu();
+                finish(v || def);
+
+            };
+
+            row.querySelector('.amenu-ok').addEventListener('click', ok);
+            row.querySelector('.amenu-cancel').addEventListener('click', () => closeMenu());
+            inp.addEventListener('keydown', (e) => {
+
+                if (e.key === 'Enter') {
+
+                    e.preventDefault();
+                    ok();
+
+                }
+
+            });
+
+            setTimeout(() => {
+
+                inp.focus();
+                inp.select();
+
+            }, 200);
+
+        });
 
     }
 

@@ -168,7 +168,19 @@ class Bridge(private val act: MainActivity) {
             "plSave" -> {
 
                 plItems = args.optJSONArray(0)
-                askPlName(id)
+
+                // 이름은 화면(금속 창)에서 받아 온다. 없으면 예전처럼 안드로이드 창으로 묻기
+                val given = args.optString(1, "").replace(Regex("[\\\\/:*?\"<>|\\r\\n\\t]"), " ").trim().take(80)
+
+                if (given.isNotEmpty()) {
+
+                    reply(id, savePlaylistTo(given))
+
+                } else {
+
+                    askPlName(id)
+
+                }
 
             }
 
