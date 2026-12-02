@@ -3763,10 +3763,7 @@
             pb.innerHTML = icon('power') + '<span>전원</span>';
             pb.addEventListener('click', () => pressPower());
 
-        }
-
-        // 스킨 그림에 전원 버튼이 그려져 있으면 그것도 누를 수 있게 (스킨 2 위쪽 POWER)
-        if (skin.power) {
+        } else {
 
             hot(skin.power, '전원', () => pressPower());
 
