@@ -511,7 +511,12 @@
 
             }
 
-            door.style.backgroundPosition = -DOOR[0] + 'px ' + -DOOR[1] + 'px';
+            // 처음엔 라벨이 보이는 닫힌 그림 그대로 → 문이 젖혀지며 라벨이 사라진다 (라벨은 안쪽 테이프에만)
+            const lab = document.createElement('div');
+
+            lab.className = 'cdoor-lab';
+            lab.style.backgroundPosition = -DOOR[0] + 'px ' + -DOOR[1] + 'px';
+            door.appendChild(lab);
 
         }
 
@@ -600,7 +605,7 @@
 
 
     // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
-    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/deck-open.webp']) {
+    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/deck-open.webp', 'skins/p2/door.webp']) {
 
         new Image().src = f;
 
