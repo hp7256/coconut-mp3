@@ -43,6 +43,17 @@ a:hover{color:#ffd28a}
 .spin{animation:spin 2.2s linear infinite;animation-play-state:paused}
 .spin.on{animation-play-state:running}
 .spin.fast{animation-duration:.4s}
+
+/* 그림 모드 버튼 위 한글 이름 */
+.mko{position:absolute;top:50%;transform:translateY(-50%);color:#f1f1f1;font-weight:700;white-space:nowrap;pointer-events:none;
+    font-family:'Noto Sans KR','Malgun Gothic',sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.8);letter-spacing:.5px}
+
+/* 재생목록 자리 턴테이블 (세로 스킨 1) */
+.turntable{background-size:100% 100%;border-radius:10px;overflow:hidden;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.6)}
+
+.turntable .lpwrap{pointer-events:none}
+
+.turntable .lp{border-radius:50%}
 @keyframes spin{from{transform:scale(var(--cx,1),var(--cy,1)) rotate(0deg)}to{transform:scale(var(--cx,1),var(--cy,1)) rotate(360deg)}
 }
 
@@ -270,6 +281,34 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
 
 }
 
+/* 스킨 그림에 그려진 모드 · FM/AM 버튼: 켜지면 테두리에 불 */
+.hs.mlit.on{box-shadow:0 0 0 3px #ffb547,0 0 16px 3px rgba(255,155,35,.75),inset 0 0 14px rgba(255,170,60,.45);border-radius:7px}
+
+/* 겹쳐 보이는 화면 (세로 스킨 2: 카세트 자리에 유튜브 링크 · 재생목록) */
+.layer{pointer-events:none}
+.layer>*{pointer-events:auto}
+.layer>.layer{pointer-events:none}
+.screenbg{border-radius:12px;background:linear-gradient(180deg,#1b1b1c,#0d0d0e);box-shadow:inset 0 0 0 2px #4a4a4c,inset 0 3px 10px rgba(0,0,0,.9),0 2px 6px rgba(0,0,0,.6)}
+.hs.ytb{display:flex;align-items:center;justify-content:center;gap:10px;color:#f2f2f2;font:600 19px 'Segoe UI',sans-serif;border-radius:9px;
+    background:linear-gradient(180deg,#3a3a3c,#19191a);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 0 0 1px #000,0 2px 4px rgba(0,0,0,.7)}
+.hs.ytb:active{filter:brightness(1.35)}
+
+/* 링크 칸 · ✕ · 붙여넣기를 한 상자로 (세로 스킨): 바깥 테 하나, 위아래 줄 일직선, 모서리 각지게 */
+.ytjoin{pointer-events:none;box-shadow:0 0 0 2px #000,0 0 0 3px #6a6a6c,0 2px 6px 3px rgba(0,0,0,.6)}
+
+.hs.ytb.joined{border-radius:0;box-shadow:inset 1px 0 0 #000,inset 2px 0 0 rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.18)}
+
+input.yt.joined,textarea.yt.joined{border-radius:0}
+
+/* 두 줄 링크 칸 */
+textarea.yt{resize:none;overflow:hidden;padding-top:6px;padding-bottom:4px;line-height:1.3;word-break:break-all;white-space:pre-wrap}
+
+/* 주파수 표시창 (FM 98.0 MHz) */
+.freqlcd{display:flex;align-items:baseline;justify-content:center;gap:18px;color:#ffe21a;pointer-events:none;
+    text-shadow:0 0 8px rgba(255,220,40,.55);font:600 26px 'Segoe UI',sans-serif;line-height:40px}
+.freqlcd .fv{font-size:38px;font-weight:700;min-width:96px;text-align:center}
+.hs.ytb.ext{color:#ffc35a;box-shadow:inset 0 0 10px rgba(255,160,50,.25),0 0 0 2px #ffa63a,0 0 12px 2px rgba(255,150,30,.5)}
+.hs.ytb.ext svg path{stroke:#ffc35a}
 
 /* 튜닝 노브 없는 스킨: 라디오일 때 큰 주파수 숫자 위에서 휠 · 끌기로 맞추기 */
 .tunezone{display:none;cursor:ew-resize;-webkit-app-region:no-drag;border-radius:6px}
@@ -278,14 +317,25 @@ body.dropping #stage{filter:drop-shadow(0 0 10px rgba(150,240,70,.8))}
 
 .tunezone.on:hover{box-shadow:inset 0 0 0 1px rgba(255,177,46,.35)}
 .knobring{position:absolute;pointer-events:none}
+
+/* 오래 걸리는 일 표시 (유튜브 재생목록 · 믹스 불러오는 중) */
+.busy{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9999;display:flex;flex-direction:column;align-items:center;gap:16px;
+    padding:26px 34px;border-radius:18px;background:rgba(12,12,14,.9);box-shadow:0 0 0 2px rgba(255,181,71,.55),0 8px 30px rgba(0,0,0,.7);
+    color:#ffcf7a;font:600 19px 'Segoe UI',sans-serif;pointer-events:none;text-align:center;white-space:nowrap}
+
+.busy.off{display:none}
+
+.busyreel{width:58px;height:58px;border-radius:50%;border:6px solid rgba(255,181,71,.22);border-top-color:#ffb547;animation:busyspin .9s linear infinite}
+
+@keyframes busyspin{to{transform:rotate(360deg)}}
 /* 유튜브 링크 칸: 비어 있으면 회색, 링크가 들어오면 앰버색 */
-input.yt{background:#f3f4f5;transition:background-color .25s}
+input.yt,textarea.yt{background:#f3f4f5;transition:background-color .25s}
 .ytback{position:absolute;pointer-events:none}
 .ytfield{position:absolute;box-sizing:border-box;border-radius:14px;background:#f3f4f5;pointer-events:none;
     box-shadow:inset 0 1px 3px rgba(0,0,0,.35);transition:background-color .25s}
 .ytfield.filled{background:#ffbf47}
 .ytfield svg{position:absolute}
-input.yt.filled{background:#ffbf47;color:#1a1206;font-weight:600}
+input.yt.filled,textarea.yt.filled{background:#ffbf47;color:#1a1206;font-weight:600}
 input.yt.onfield,input.yt.onfield.filled{background:transparent}
 /* 재생목록 곡 이름: 길면 두 줄까지, 넘치면 … */
 .row .nm{flex-grow:1;flex-basis:0;min-width:0;overflow:hidden;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;word-break:keep-all;overflow-wrap:anywhere}

@@ -15,6 +15,7 @@
 
     }
     const stage = document.getElementById('stage');
+    let layer = null;               // 값이 있으면 mk() 가 여기에 붙인다 (세로 스킨 2 의 겹쳐 보이는 화면)
 
     const PRESETS = {
         '플랫': [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -148,7 +149,7 @@
 
         }
 
-        (parent || stage).appendChild(e);
+        (parent || layer || stage).appendChild(e);
 
         return e;
 
@@ -531,6 +532,21 @@
 
         }
 
+        // 안드로이드: 이름 묻기 · 저장 폴더(음악/cocoNut/재생목록)는 앱 쪽이 맡는다
+        if (api.android) {
+
+            const r = await api.plSave(state.files.map((f) => ({ name: f.name, type: f.type, path: f.path, link: f.link, len: f.len })));
+
+            if (r) {
+
+                toast(r.ok ? '재생목록 "' + r.name + '" 저장 (' + r.count + '곡)' : r.error, 5000);
+
+            }
+
+            return;
+
+        }
+
         // 폴더는 묻지 않고 이름만: 내 음악\cocoNut\재생목록 에 저장 (같은 이름이면 덮어씀)
         const name = await askName('재생목록 이름 (내 음악\\cocoNut\\재생목록 에 저장, 같은 이름이면 덮어씁니다)', '내 재생목록', '저장');
 
@@ -554,6 +570,15 @@
 
 
     async function loadPlaylist() {
+
+        // 안드로이드: 목록 고르기는 앱 쪽 창이 맡는다
+        if (api.android) {
+
+            applyPlaylist(await api.plLoad());
+
+            return;
+
+        }
 
         const list = await api.plList();
 
@@ -830,6 +855,36 @@
     }
 
 
+    // 오래 걸리는 일 (유튜브 재생목록 · 믹스 불러오기 등): 화면 가운데에 돌아가는 표시
+    // busy('글자') 로 보이고, busy(null) 로 숨긴다
+    let busyEl = null;
+
+
+    function busy(text) {
+
+        if (!busyEl) {
+
+            busyEl = document.createElement('div');
+            busyEl.className = 'busy off';
+            busyEl.innerHTML = '<div class="busyreel"></div><div class="busytext"></div>';
+            document.body.appendChild(busyEl);
+
+        }
+
+        if (text) {
+
+            busyEl.querySelector('.busytext').textContent = text;
+            busyEl.classList.remove('off');
+
+        } else {
+
+            busyEl.classList.add('off');
+
+        }
+
+    }
+
+
     function toast(text, ms) {
 
         state.msg = text;
@@ -878,7 +933,17 @@
     }
 
 
+    // 스킨마다 AM 숫자 자리가 다르면 skin.dial.amXs 로 준다
+    function amXs() {
+
+        return (skin && skin.dial && skin.dial.amXs) || AM_XS;
+
+    }
+
+
     function amToRawX(f) {
+
+        const AM_XS = amXs();
 
         for (let i = 0; i < AM_KH.length - 1; i++) {
 
@@ -898,6 +963,7 @@
     function xToAm(sx) {
 
         const x = dialUnX(sx);
+        const AM_XS = amXs();
 
         for (let i = 0; i < AM_XS.length - 1; i++) {
 
@@ -1175,29 +1241,76 @@
             engine.setNoise(0.12);
             state.msg = '';
 
-            engine.play('proxy://radio/?id=' + encodeURIComponent(st.src) + '&t=' + Date.now()).then((ok) => {
+            // 안드로이드는 앱 안에서 방송 소리를 이어 붙여 준다 (api.radioUrl)
+            const url = api.radioUrl ? api.radioUrl(st.src) : 'proxy://radio/?id=' + encodeURIComponent(st.src) + '&t=' + Date.now();
 
-                if (radioSrc !== st.src) {
-
-                    return;
-
-                }
-
-                engine.setNoise(0);
-
-                if (!ok) {
-
-                    toast(st.name + ' 연결에 실패했습니다 (인터넷 연결 확인)', 5000);
-
-                }
-
-            });
+            radioPlay(url, st);
 
         } else {
 
             stopRadio();
             engine.resume();
             engine.setNoise(1);
+
+        }
+
+    }
+
+
+    // 라디오 재생: 15초 안에 소리가 안 나오면 실패로 본다
+    // 안드로이드는 실패하면 앱이 직접 소리를 풀어 주는 예비 방식으로 한 번 더
+    async function radioPlay(url, st) {
+
+        const wait = (ms) => new Promise((r) => setTimeout(() => r(false), ms));
+
+        let ok = await Promise.race([engine.play(url), wait(15000)]);
+
+        if (radioSrc !== st.src) {
+
+            return;
+
+        }
+
+        if (!ok && api.pcmUrl) {
+
+            logWarn('라디오 재생 실패 ' + st.name + mediaError());
+            ok = await Promise.race([engine.play(api.pcmUrl(url)), wait(20000)]);
+
+            if (radioSrc !== st.src) {
+
+                return;
+
+            }
+
+        }
+
+        engine.setNoise(0);
+
+        if (!ok) {
+
+            logWarn('라디오 연결 실패 ' + st.name + mediaError());
+            toast(st.name + ' 연결에 실패했습니다 (인터넷 연결 확인)' + mediaError(), 5000);
+
+        }
+
+    }
+
+
+    // 재생기가 알려 준 실패 이유 (문제 찾기용)
+    function mediaError() {
+
+        const e = engine.el.error;
+
+        return e ? ' [' + e.code + (e.message ? ' ' + e.message : '') + ']' : '';
+
+    }
+
+
+    function logWarn(text) {
+
+        if (api.logWarn) {
+
+            api.logWarn(text);
 
         }
 
@@ -1413,7 +1526,16 @@
 
         if (t.type !== 'YT' && t.path) {
 
-            t.url = 'proxy://file/?p=' + encodeURIComponent(t.path);
+            // 안드로이드는 휴대폰 파일 주소 방식이 달라서 api.fileUrl 로 만든다
+            if (api.fileUrl) {
+
+                t.url = api.fileUrl(t.path);
+
+            } else {
+
+                t.url = 'proxy://file/?p=' + encodeURIComponent(t.path);
+
+            }
 
         }
 
@@ -1449,6 +1571,8 @@
         const t = state.files[state.current];
         const my = ++playSeq;
 
+        busy(null);
+
         if (state.mode === 'radio') {
 
             state.mode = t.type === 'YT' ? 'yt' : 'mp3';
@@ -1458,6 +1582,7 @@
         }
 
         let url = t.url;
+        const t0 = Date.now();          // 곡을 여는 데 걸린 시간 (느릴 때 log.txt 에 남긴다)
 
         if (t.type === 'YT') {
 
@@ -1526,11 +1651,18 @@
             if (!ready) {
 
                 toast('유튜브 연결 중...', 20000);
+                busy('유튜브 연결 중...');
 
             }
 
             const tInfo = Date.now();
             const info = await getYtInfo(t.link);
+
+            if (my === playSeq) {
+
+                busy(null);
+
+            }
 
             ytTiming = { ready: ready, info: Date.now() - tInfo, start: Date.now() };
 
@@ -1582,6 +1714,65 @@
 
         }
 
+        // 미리 받아 둔 유튜브 주소가 막혔으면 (HTTP 403 등) 주소를 새로 받아 한 번 더
+        if (!ok && t.type === 'YT' && ytTiming && ytTiming.ready) {
+
+            logWarn('미리 받은 유튜브 주소가 막힘, 새로 받기 : ' + t.name);
+            ytInfoCache.delete(t.link);
+            toast('유튜브 다시 연결 중...', 20000);
+            busy('유튜브 다시 연결 중...');
+
+            const info2 = await getYtInfo(t.link);
+
+            if (my !== playSeq) {
+
+                return;
+
+            }
+
+            busy(null);
+
+            if (info2.ok) {
+
+                url = info2.url;
+                ok = await engine.play(url);
+
+                if (my !== playSeq) {
+
+                    return;
+
+                }
+
+                if (ok) {
+
+                    toast('', 1);
+
+                }
+
+            }
+
+        }
+
+        // 휴대폰 화면이 이 소리(m4a 등 AAC)를 못 풀면, 앱이 직접 풀어서 한 번 더 (안드로이드)
+        if (!ok && t.type !== 'YT' && api.pcmUrl && url) {
+
+            logWarn('재생 실패 ' + t.name + mediaError());
+            ok = await engine.play(api.pcmUrl(url));
+
+            if (my !== playSeq) {
+
+                return;
+
+            }
+
+            if (!ok) {
+
+                logWarn('예비 재생도 실패 ' + t.name + mediaError());
+
+            }
+
+        }
+
         // 유튜브: 정보 받기 · 소리 열기에 걸린 시간을 log.txt 에 남긴다
         if (t.type === 'YT' && ytTiming && api.log) {
 
@@ -1591,7 +1782,8 @@
         }
 
         // 유튜브 주소를 직접 못 열면 예비 방식(yt-dlp → MP3 흐름)으로 한 번 더
-        if (!ok && t.type === 'YT' && t.link) {
+        // (휴대폰 앱에는 이 방식이 없다)
+        if (!ok && t.type === 'YT' && t.link && !api.android) {
 
             toast('다른 방식으로 다시 연결 중...', 20000);
             ok = await engine.play('proxy://ytpipe/?u=' + encodeURIComponent(t.link));
@@ -1601,6 +1793,12 @@
                 toast('', 1);
 
             }
+
+        }
+
+        if (t.type !== 'YT' && Date.now() - t0 > 1500) {
+
+            logWarn('곡 열기 느림 ' + (Date.now() - t0) + 'ms ' + (ok ? 'OK' : '실패') + ' : ' + t.name);
 
         }
 
@@ -1614,7 +1812,7 @@
 
         if (!ok) {
 
-            toast(t.type === 'YT' ? '유튜브 소리를 열지 못했습니다. 잠시 후 다시 눌러 주세요' : '재생할 수 없는 파일입니다 (파일이 옮겨졌거나 지워졌는지 확인)', 6000);
+            toast((t.type === 'YT' ? '유튜브 소리를 열지 못했습니다. 잠시 후 다시 눌러 주세요' : '재생할 수 없는 파일입니다 (파일이 옮겨졌거나 지워졌는지 확인)') + mediaError(), 6000);
 
         }
 
@@ -1962,6 +2160,17 @@
 
         if (m === 'skin') {
 
+            if (skin.portrait) {
+
+                const ps = Object.keys(window.SKINS).filter((k) => window.SKINS[k].portrait);
+                const cur = ps.indexOf(skinName());
+
+                changeSkin(ps[(cur + 1) % ps.length]);
+
+                return;
+
+            }
+
             changeSkin(state.skin === 'skin1' ? 'skin2' : 'skin1');
 
             return;
@@ -2299,6 +2508,7 @@
 
         } else {
 
+            playSeq++;
             engine.stop();
             state.deck = 'stop';
             state.files = [];
@@ -2422,6 +2632,64 @@
     }
 
 
+    // 링크 칸에 넣을 수 있는 주소 (유튜브만 받는 스킨이면 유튜브만)
+    function okLink(u) {
+
+        if (skin && skin.yt && skin.yt.ytOnly) {
+
+            return isYoutube(u) || isYtList(u);
+
+        }
+
+        return isLink(u);
+
+    }
+
+
+    // 붙여넣기 버튼: 복사해 둔 주소가 유튜브 링크일 때만 링크 칸에 넣는다
+    async function pasteLink() {
+
+        let text = '';
+
+        try {
+
+            text = ((await api.clipRead()) || '').trim();
+
+        } catch (e) {
+
+            text = '';
+
+        }
+
+        if (!text) {
+
+            toast('복사한 링크가 없습니다 · 유튜브에서 링크를 복사하세요', 4000);
+
+        } else if (/\s/.test(text) || !okLink(text)) {
+
+            toast('유튜브 링크가 아니라서 붙여넣지 않았습니다', 4000);
+
+        } else {
+
+            lastClip = text;
+            showLink(text);
+
+            // 유튜브 재생목록 · 믹스: 붙여넣자마자 불러오기 시작 (돌아가는 표시가 바로 뜬다)
+            if (isYtList(text)) {
+
+                playYtList(text);
+
+            } else if (api.android) {
+
+                addLink(text);
+
+            }
+
+        }
+
+    }
+
+
     // 목록 오른쪽 작은 표시: YT · SC(사운드클라우드) · WEB
     function linkTag(u) {
 
@@ -2453,7 +2721,7 @@
 
         }
 
-        if (!text || text === lastClip || /\s/.test(text) || !isLink(text)) {
+        if (!text || text === lastClip || /\s/.test(text) || !okLink(text)) {
 
             return;
 
@@ -2469,6 +2737,10 @@
 
                 // 유튜브 믹스 · 재생목록은 바로 불러오기 시작 (진행 표시가 곧바로 보이게)
                 playYtList(text);
+
+            } else if (api.android) {
+
+                addLink(text);
 
             } else {
 
@@ -2499,7 +2771,7 @@
 
     function showSite() {
 
-        if (!ui.url) {
+        if (!ui.site || !ui.url) {
 
             return;
 
@@ -2526,6 +2798,68 @@
         ui.site.textContent = hit ? hit[1] : '';
         ui.site.classList.toggle('hidden', !hit);
         ui.url.style.paddingRight = hit ? '108px' : '';
+        // 링크가 들어 있으면 앰버색 바탕
+        ui.url.classList.toggle('filled', isLink(u));
+
+    }
+
+
+    // 휴대폰: 링크를 붙여넣으면 곧바로 재생목록 끝에 넣는다 (제목은 정보를 받으면 채운다)
+    function addLink(link) {
+
+        const id = videoId(link);
+        const have = state.files.findIndex((f) => f.type === 'YT' && videoId(f.link) === id);
+
+        if (id && have >= 0) {
+
+            toast('이미 재생목록에 있는 곡입니다 (' + (have + 1) + '번)', 3000);
+
+            return;
+
+        }
+
+        const t = { name: '불러오는 중... ' + link, type: 'YT', link: link, url: '', len: 0, pending: true };
+
+        state.files.push(t);
+        renderList();
+        save();
+        toast('재생목록에 넣었습니다 (' + state.files.length + '번)', 2500);
+
+        // 새로 넣은 곡이 보이게 목록 맨 아래로
+        [ui.list, ui.bigList].forEach((l) => {
+
+            if (l) {
+
+                l.scrollTop = l.scrollHeight;
+
+            }
+
+        });
+
+        getYtInfo(link).then((info) => {
+
+            if (!t.pending) {
+
+                return;
+
+            }
+
+            if (info.ok) {
+
+                t.name = info.title;
+                t.len = info.duration || 0;
+
+            } else {
+
+                t.name = '(열지 못함) ' + link;
+
+            }
+
+            delete t.pending;
+            renderList();
+            save();
+
+        });
 
     }
 
@@ -2552,6 +2886,113 @@
     }
 
 
+    // 알림창 · 잠금화면에 지금 나오는 곡을 알린다 (안드로이드). 바뀌었을 때만 보낸다
+    function syncNowPlaying(on, radio, t) {
+
+        if (!api.nowPlaying) {
+
+            return;
+
+        }
+
+        const playing = on && !engine.el.paused;
+        let name = '';
+        let sub = '';
+
+        if (radio) {
+
+            const st = currentStation();
+
+            name = st ? st.name : '라디오';
+            sub = state.band + ' ' + (state.band === 'FM' ? state.fm.toFixed(1) + ' MHz' : state.am + ' kHz');
+
+        } else if (t) {
+
+            name = t.name;
+            sub = t.type === 'YT' ? 'YouTube' : '내 음악';
+
+        }
+
+        const active = on && (playing || (radio ? radioSrc !== '' : state.deck === 'pause'));
+        const key = name + '|' + sub + '|' + playing + '|' + active;
+
+        if (ui.npKey === key) {
+
+            return;
+
+        }
+
+        ui.npKey = key;
+        api.nowPlaying(name || 'cocoNut MP3', sub, playing, active);
+
+    }
+
+
+    // 소리가 저절로 멈추거나(전화 등) 다시 나올 때도 알림창을 맞춘다
+    engine.el.addEventListener('playing', () => update());
+    engine.el.addEventListener('pause', () => update());
+
+
+    // 알림창 · 잠금화면 · 이어폰 버튼 = 붐박스 버튼
+    if (api.onMediaKey) {
+
+        api.onMediaKey((k) => {
+
+            if (!state.power) {
+
+                return;
+
+            }
+
+            const radio = state.mode === 'radio';
+
+            if (k === 'toggle') {
+
+                k = engine.el.paused ? 'play' : 'pause';
+
+            }
+
+            if (k === 'pause') {
+
+                if (radio) {
+
+                    stopRadio();
+                    update();
+
+                } else if (state.deck === 'play') {
+
+                    press('pause');
+
+                }
+
+            } else if (k === 'play') {
+
+                if (radio) {
+
+                    tuneRadio();
+                    update();
+
+                } else if (state.deck === 'pause') {
+
+                    press('pause');
+
+                } else {
+
+                    press('play');
+
+                }
+
+            } else if (k === 'next' || k === 'prev' || k === 'stop') {
+
+                press(k);
+
+            }
+
+        });
+
+    }
+
+
     if (api.onYtUrl) {
 
         api.onYtUrl((link) => {
@@ -2573,6 +3014,36 @@
         if (recorder) {
 
             recorder.stop();
+
+            return;
+
+        }
+
+        // 안드로이드: 재생 소리 / 마이크 중에 고른다
+        if (api.recChoose) {
+
+            api.recChoose().then((how) => {
+
+                if (how === 'mic') {
+
+                    recordMic();
+
+                } else if (how === 'play') {
+
+                    recordToApp();
+
+                }
+
+            });
+
+            return;
+
+        }
+
+        // 안드로이드: 소리를 앱에 보내 m4a 로 저장
+        if (api.recStart) {
+
+            recordToApp();
 
             return;
 
@@ -2628,6 +3099,115 @@
         };
 
         recorder.start(1000);
+        update();
+
+    }
+
+
+    async function recordToApp() {
+
+        if (!engine.ctx || engine.el.paused) {
+
+            toast('먼저 소리를 재생하세요');
+
+            return;
+
+        }
+
+        const st = state.mode === 'radio' ? currentStation() : null;
+        const t = state.files[state.current];
+        const label = st ? st.name : (t ? t.name.replace(/\.(mp3|m4a)$/i, '') : '');
+        const r = await api.recStart(engine.ctx.sampleRate, 2, label);
+
+        if (!r || !r.ok) {
+
+            toast(r ? r.error : '녹음을 시작하지 못했습니다', 6000);
+
+            return;
+
+        }
+
+        const stopPcm = engine.recordPcm((b64) => api.recData(b64));
+
+        recorder = {
+
+            startedAt: Date.now(),
+
+            stop: async () => {
+
+                stopPcm();
+                recorder = null;
+                update();
+                busy('녹음 파일 저장 중...');
+
+                const s = await api.recStop();
+
+                busy(null);
+
+                if (s && s.ok) {
+
+                    addTracks([s]);
+                    toast('녹음 저장 (음악/cocoNut): ' + s.name, 6000);
+
+                } else {
+
+                    toast(s ? s.error : '녹음 저장 실패', 6000);
+
+                }
+
+            }
+
+        };
+
+        toast('● 녹음 시작 · 녹음 버튼을 다시 누르면 저장', 3000);
+        update();
+
+    }
+
+
+    // 안드로이드: 마이크 녹음 (목소리 · 주변 소리) → 음악/cocoNut 에 m4a
+    async function recordMic() {
+
+        const r = await api.micStart();
+
+        if (!r || !r.ok) {
+
+            toast(r ? r.error : '마이크 녹음을 시작하지 못했습니다', 6000);
+
+            return;
+
+        }
+
+        recorder = {
+
+            startedAt: Date.now(),
+
+            stop: async () => {
+
+                recorder = null;
+                update();
+                busy('녹음 파일 저장 중...');
+
+                const s = await api.micStop();
+
+                busy(null);
+
+                if (s && s.ok) {
+
+                    addTracks([s]);
+                    toast('녹음 저장 (음악/cocoNut): ' + s.name, 6000);
+
+                } else {
+
+                    toast(s ? s.error : '녹음 저장 실패', 6000);
+
+                }
+
+            }
+
+        };
+
+        toast('● 마이크 녹음 시작 · 녹음 버튼을 다시 누르면 저장', 3000);
         update();
 
     }
@@ -2786,8 +3366,11 @@
     async function playYtList(link) {
 
         toast('유튜브 재생목록 불러오는 중...', 60000);
+        busy('유튜브 재생목록 불러오는 중...');
 
         const r = await api.ytList(link);
+
+        busy(null);
 
         if (!r.ok) {
 
@@ -2822,7 +3405,7 @@
 
             }
 
-            state.files.push({ name: en.title, type: 'YT', link: 'https://www.youtube.com/watch?v=' + en.id, url: '', len: en.duration });
+            state.files.push({ name: en.title, type: 'YT', link: en.link || 'https://www.youtube.com/watch?v=' + en.id, url: '', len: en.duration });
             added++;
 
             if (first < 0) {
@@ -2981,6 +3564,8 @@
 
             api.saveSettings({
                 skin: state.skin,
+                pskin: state.pskin,
+                pskinV: 2,
                 band: state.band,
                 fm: state.fm,
                 am: state.am,
@@ -3006,7 +3591,8 @@
 
     function build() {
 
-        skin = window.SKINS[state.skin];
+        skin = window.SKINS[skinName()];
+        document.body.classList.toggle('portrait', !!skin.portrait);
         stage.innerHTML = '';
         ui = {};
         stage.style.width = skin.width + 'px';
@@ -3105,14 +3691,18 @@
             key.style.setProperty('--bx', -kb[0] + 'px');
             key.style.setProperty('--by', -kb[1] + 'px');
 
-            // 눌리면 기호(▶ ■ ◀◀ 등)에 불이 들어온다
-            const g = document.createElement('img');
+            // 눌리면 기호(▶ ■ ◀◀ 등)에 불이 들어온다 (불빛 그림이 없는 스킨은 건너뛴다)
+            if (skin.keyGlow !== false) {
 
-            g.className = 'kglow';
-            g.src = skin.dir + 'glow-' + k + '.png';
-            g.alt = '';
-            g.draggable = false;
-            key.appendChild(g);
+                const g = document.createElement('img');
+
+                g.className = 'kglow';
+                g.src = skin.dir + 'glow-' + k + '.png';
+                g.alt = '';
+                g.draggable = false;
+                key.appendChild(g);
+
+            }
 
         }
 
@@ -3154,15 +3744,57 @@
 
         }
 
+        // 전원 버튼에 불이 켜진 채 그려진 스킨: 꺼졌을 때 회색 버튼 그림을 덮는다
+        if (skin.powerOff) {
+
+            ui.ledOff = img(skin.powerOff.img, skin.powerOff.box);
+            ui.ledOff.style.pointerEvents = 'none';
+
+        }
+
+        // 데크 버튼이 한 벌 더 그려진 스킨 (카세트 아래 ◀◀ ■ ▶ ❚❚ ▶▶)
+        if (skin.deckKeys) {
+
+            for (const k of Object.keys(skin.deckKeys)) {
+
+                hot(skin.deckKeys[k], keyNames[k], () => press(k)).classList.add('dkey');
+
+            }
+
+        }
+
         // 모드 버튼
         ui.modes = {};
 
         for (const m of skin.modes) {
 
-            const b = mk('button', 'mb' + (m.left ? ' left' : '') + (m.box[2] < 120 ? ' narrow' : ''), m.box);
+            let b;
 
-            b.type = 'button';
-            b.innerHTML = (m.icon ? icon(m.icon) : '') + '<span' + (m.small ? ' style="font:600 15px \'Bahnschrift SemiCondensed\',sans-serif"' : '') + '>' + m.label + '</span>';
+            if (skin.imageModes) {
+
+                // 스킨 그림에 버튼이 그려져 있으면 투명 단추만 얹고, 켜지면 테두리에 불
+                b = hot(m.box, m.label, null);
+                b.classList.add('mlit');
+
+                // 그림의 영어 글자를 지운 버튼: 한글 이름을 그 자리에 쓴다
+                if (m.ko) {
+
+                    const t = mk('span', 'mko', null, b);
+
+                    t.textContent = m.ko;
+                    t.style.left = (m.tx - m.box[0]) + 'px';
+                    t.style.fontSize = (skin.modeFont || 22) + 'px';
+
+                }
+
+            } else {
+
+                b = mk('button', 'mb' + (m.left ? ' left' : '') + (m.box[2] < 120 ? ' narrow' : ''), m.box);
+                b.type = 'button';
+                b.innerHTML = (m.icon ? icon(m.icon) : '') + '<span' + (m.small ? ' style="font:600 15px \'Bahnschrift SemiCondensed\',sans-serif"' : '') + '>' + m.label + '</span>';
+
+            }
+
             b.addEventListener('click', () => {
 
                 // 다른 모드에서 라디오를 누르면 FM 부터 켠다
@@ -3176,6 +3808,19 @@
 
             });
             ui.modes[m.id] = b;
+
+        }
+
+        // 그림에 그려진 메뉴(≡) · 설정(톱니) 버튼
+        if (skin.menuButton) {
+
+            hot(skin.menuButton, '메뉴', () => api.showMenu());
+
+        }
+
+        if (skin.eqButton) {
+
+            hot(skin.eqButton, '이퀄라이저', () => togglePanel('eq'));
 
         }
 
@@ -3198,10 +3843,21 @@
 
             for (const k of Object.keys(skin.bands)) {
 
-                const b = mk('button', 'mb band' + (skin.bands[k][2] < 60 ? ' small' : ''), skin.bands[k]);
+                let b;
 
-                b.type = 'button';
-                b.textContent = k;
+                if (skin.imageBands) {
+
+                    b = hot(skin.bands[k], k, null);
+                    b.classList.add('mlit');
+
+                } else {
+
+                    b = mk('button', 'mb band' + (skin.bands[k][2] < 60 ? ' small' : ''), skin.bands[k]);
+                    b.type = 'button';
+                    b.textContent = k;
+
+                }
+
                 b.addEventListener('click', () => {
 
                     state.band = k;
@@ -3211,6 +3867,30 @@
                 ui.bands[k] = b;
 
             }
+
+        }
+
+        ui.bands2 = {};
+
+        for (const k of Object.keys(skin.bands2 || {})) {
+
+            const b = hot(skin.bands2[k], k, () => {
+
+                state.band = k;
+                setMode('radio');
+
+            });
+
+            b.classList.add('mlit');
+            ui.bands2[k] = b;
+
+        }
+
+        // 주파수 표시창 (FM 98.0 MHz)
+        if (skin.freq) {
+
+            ui.freq = mk('div', 'freqlcd', skin.freq.box);
+            ui.freq.innerHTML = '<span class="fb"></span><span class="fv"></span><span class="fu"></span>';
 
         }
 
@@ -3233,7 +3913,9 @@
 
                 } else {
 
-                    state.am = Math.max(531, Math.min(1602, Math.round(xToAm(Math.max(dialX(479), Math.min(dialX(1228), px))) / 9) * 9));
+                    const xs = amXs();
+
+                    state.am = Math.max(531, Math.min(1602, Math.round(xToAm(Math.max(dialX(xs[0]), Math.min(dialX(xs[xs.length - 1]), px))) / 9) * 9));
 
                 }
 
@@ -3350,6 +4032,27 @@
 
         }
 
+        // 겹쳐 보이는 화면 (세로 스킨 2: 카세트 자리에 유튜브 링크 · 재생목록)
+        if (skin.screen) {
+
+            ui.screen = mk('div', 'layer hidden', [0, 0, skin.width, skin.height]);
+            mk('div', 'screenbg', skin.screen.box, ui.screen);
+            ui.screenList = mk('div', 'layer', [0, 0, skin.width, skin.height], ui.screen);
+
+            // 유튜브 링크 칸 · 버튼은 따로 (카세트가 보이게 작은 판 위에)
+            ui.screenYt = mk('div', 'layer hidden', [0, 0, skin.width, skin.height]);
+
+            for (const b of skin.screen.ytBg || []) {
+
+                mk('div', 'screenbg', b, ui.screenYt);
+
+            }
+
+            // ytBg 가 없으면 유튜브 줄은 그림에 늘 보이는 자리에 둔다
+            layer = skin.screen.ytBg ? ui.screenYt : null;
+
+        }
+
         // 유튜브 바
         let y = skin.yt;
 
@@ -3380,7 +4083,8 @@
 
         }
 
-        ui.url = mk('input', 'yt' + (y.field ? ' onfield' : ''), y.input);
+        // 두 줄 링크 칸 (긴 주소도 다 보이게)
+        ui.url = mk(y.lines > 1 ? 'textarea' : 'input', 'yt' + (y.field ? ' onfield' : ''), y.input);
 
         // 음원 추출 진행 막대 (링크 칸 위에 겹쳐 보인다)
         // 진행 막대는 링크 칸 안쪽에만 (✕ 버튼과 겹치지 않게)
@@ -3389,7 +4093,17 @@
         ui.xbar = mk('div', 'xbar hidden', [y.input[0] + 2, y.input[1] + 2, xr - y.input[0] - 2, y.input[3] - 4]);
         ui.xfill = mk('div', 'xfill', null, ui.xbar);
         ui.xtext = mk('span', 'xtext', null, ui.xbar);
-        ui.url.type = 'text';
+        if (ui.url.tagName === 'INPUT') {
+
+            ui.url.type = 'text';
+
+        } else {
+
+            ui.url.rows = y.lines;
+            ui.url.spellcheck = false;
+
+        }
+
         // 예제 글자는 보이지 않게: 비어 있으면 회색, 링크가 들어오면 앰버색 (style.css input.yt.filled)
         ui.url.placeholder = '';
         ui.url.value = state.url;
@@ -3411,6 +4125,13 @@
                     showSite();
                     playYtList(v);
 
+                } else if (api.android && okLink(v)) {
+
+                    lastClip = v;
+                    state.url = v;
+                    showSite();
+                    addLink(v);
+
                 }
 
             }, 0);
@@ -3427,29 +4148,126 @@
 
             if (e.key === 'Enter') {
 
+                e.preventDefault();
                 playLink();
 
             }
 
         });
-        hot(y.clear, '링크 지우기', () => {
+        // 유튜브 링크만 받는 스킨: 링크 칸에 다른 글을 붙여넣지 못하게
+        if (y.ytOnly) {
+
+            ui.url.addEventListener('paste', (e) => {
+
+                const t = ((e.clipboardData && e.clipboardData.getData('text')) || '').trim();
+
+                if (!okLink(t)) {
+
+                    e.preventDefault();
+                    toast('유튜브 링크가 아니라서 붙여넣지 않았습니다', 4000);
+
+                }
+
+            });
+
+        }
+
+        let pb = null;
+
+        if (y.paste) {
+
+            pb = hot(y.paste, '붙여넣기', pasteLink);
+
+            pb.classList.add('ytb');
+            pb.innerHTML = '<svg width="22" height="24" viewBox="0 0 22 24"><rect x="3" y="4" width="16" height="18" rx="2.5" fill="none" stroke="#fff" stroke-width="2"/><rect x="7" y="1.5" width="8" height="5" rx="1.5" fill="#2a2a2c" stroke="#fff" stroke-width="1.8"/></svg><span>붙여넣기</span>';
+
+        }
+
+        const clr = hot(y.clear, '링크 지우기', () => {
 
             state.url = '';
             ui.url.value = '';
             showSite();
 
         });
-        hot(y.play, '링크 재생', playLink);
+        // 휴대폰 앱에는 음원 추출이 없다: 링크 재생 버튼을 추출 자리까지 넓힌다
+        const noExt = !!api.android && y.extract;
+        const playBox = noExt ? [y.play[0], y.play[1], y.extract[0] + y.extract[2] - y.play[0], y.play[3]] : y.play;
+        const ytPlay = hot(playBox, '링크 재생', playLink);
+
         showSite();
-        hot(y.extract, '음원 추출 (MP3)', extract);
-        hot(y.settings, '이퀄라이저', () => togglePanel('eq'));
+
+        // 추출 자리가 없는 스킨(세로 스킨) 이나 휴대폰 앱이면 추출 버튼을 만들지 않는다
+        const ytExt = (api.android || !y.extract) ? null : hot(y.extract, '음원 추출 (MP3)', extract);
+
+        if (y.settings) {
+
+            hot(y.settings, '이퀄라이저', () => togglePanel('eq'));
+
+        }
+
+        // 그림에 버튼이 없는 스킨: 코드로 그린다
+        if (y.drawn) {
+
+            clr.classList.add('ytb');
+            clr.innerHTML = icon('close');
+
+            // 링크 칸 · ✕ · 붙여넣기를 한 상자로: 바깥 테 하나, 버튼 모서리는 각지게
+            if (y.joined) {
+
+                const right = Math.max(...[y.clear, y.paste, y.play].filter(Boolean).map((b) => b[0] + b[2]));
+
+                mk('div', 'ytjoin', [y.input[0], y.input[1], right - y.input[0], y.input[3]]);
+                ui.url.classList.add('joined');
+                clr.classList.add('joined');
+
+                if (pb) {
+
+                    pb.classList.add('joined');
+
+                }
+
+            }
+            ytPlay.classList.add('ytb');
+
+            if (y.joined) {
+
+                ytPlay.classList.add('joined');
+
+            }
+
+            ytPlay.innerHTML = icon('play') + '<span>링크 재생</span>';
+
+            // 두 줄 링크 상자: 버튼은 아이콘 없이 글자를 두 자씩 위아래로 (좁게)
+            if (y.joined && y.lines > 1) {
+
+                ytPlay.innerHTML = '<span>링크<br>재생</span>';
+
+                if (pb) {
+
+                    pb.innerHTML = '<span>붙여<br>넣기</span>';
+
+                }
+
+            }
+
+            if (ytExt) {
+
+                ytExt.classList.add('ytb', 'ext');
+                ytExt.innerHTML = icon('down') + '<span>음원 추출 (MP3)</span>';
+
+            }
+
+        }
+
+        layer = null;
 
         // 표시창
         const L = skin.lcd;
 
         if (L.big) {
 
-            ui.bigTime = mk('span', 'lcd-text mono', [L.bigTime.x, L.bigTime.y]);
+            ui.bigTime = mk('span', 'lcd-text mono' + (L.bigTime.hide ? ' hidden' : ''), [L.bigTime.x, L.bigTime.y]);
             ui.bigTime.style.cssText += 'color:#ffb12e;font-size:' + L.bigTime.size + 'px;letter-spacing:2px;text-shadow:0 0 12px rgba(255,160,40,.7)';
 
             // 라디오일 때: 큰 주파수 숫자 위에서 휠 · 끌기로 주파수 맞추기 (튜닝 노브가 없는 스킨)
@@ -3677,8 +4495,22 @@
         // 테이프 릴
         ui.reels = (skin.reels || []).map((r) => img(r.img, [r.x, r.y, r.s, r.s], 'spin'));
 
+        // 겹쳐 보이는 화면은 테이프 릴보다 위에
+        if (ui.screen) {
+
+            stage.appendChild(ui.screen);
+            stage.appendChild(ui.screenYt);
+
+        }
+
         // 재생목록
         const PL = skin.playlist;
+
+        if (ui.screen) {
+
+            layer = ui.screenList;
+
+        }
 
         ui.list = mk('div', 'list', PL.box);
         ui.list.style.setProperty('--row', PL.row + 'px');
@@ -3698,7 +4530,27 @@
 
         }
 
+        // 재생목록 자리를 턴테이블로 덮는 스킨: 곡이 나오는 동안 LP 가 돈다 (누르면 큰 재생목록)
+        if (skin.turntable) {
+
+            const T = skin.turntable;
+            const L = T.label;
+
+            ui.turntable = mk('div', 'turntable', T.box);
+            ui.turntable.style.backgroundImage = 'url(' + skin.dir + T.img + ')';
+            ui.turntable.addEventListener('click', () => togglePanel('list'));
+
+            // 비스듬히 본 판이라 라벨은 둥글게 돌리고 겉에서 납작하게 (타원)
+            const w = mk('div', 'lpwrap', [L.cx - T.box[0] - L.rx, L.cy - T.box[1] - L.rx, L.rx * 2, L.rx * 2], ui.turntable);
+
+            w.style.transform = 'scaleY(' + (L.ry / L.rx).toFixed(3) + ')';
+            ui.lp = img(L.img, [0, 0, L.rx * 2, L.rx * 2], 'spin lp', w);
+            ui.reels.push(ui.lp);
+
+        }
+
         ui.listDim = mk('div', 'dim', PL.dim);
+        layer = null;
 
         // 헤드폰 단자: 이어폰이 꽂히면 플러그가 꽂힌 모습 + 불빛
         if (skin.jack) {
@@ -3783,8 +4635,10 @@
 
     function buildBigList() {
 
-        const p = mk('div', 'big hidden', skin.panel);
-        const head = mk('div', '', null, p);
+        // 스킨에 큰 재생목록 자리가 따로 있으면 그것을 쓴다 (세로 스킨: 아래 끝까지, 줄 높게)
+        const BL = skin.bigList || {};
+        const p = mk('div', 'big biglist hidden', BL.box || skin.panel);
+        const head = mk('div', 'bighead', null, p);
 
         head.style.cssText = 'display:flex;align-items:center;gap:10px;height:34px';
         head.innerHTML = '<span style="color:#fff;font-size:19px;font-weight:700">재생목록</span>';
@@ -3805,7 +4659,7 @@
         close.addEventListener('click', () => togglePanel('list'));
 
         ui.bigList = mk('div', 'list', null, p);
-        ui.bigList.style.cssText = 'position:relative;flex-grow:1;--row:36px';
+        ui.bigList.style.cssText = 'position:relative;flex-grow:1;--row:' + (BL.row || 36) + 'px';
         ui.bigPanel = p;
 
     }
@@ -3946,8 +4800,8 @@
                 b.style.height = rowPx + 'px';
                 b.style.fontSize = font + 'px';
                 b.innerHTML = '<span style="width:22px;display:flex;justify-content:center">' + (on ? icon('play') : icon('radio').replace(/currentColor/g, '#e6e6e6')) + '</span>'
-                    + '<span class="mono" style="width:78px">' + x.band + ' ' + (x.band === 'FM' ? x.freq.toFixed(1) : x.freq) + '</span>'
-                    + '<span style="flex-grow:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"></span>'
+                    + '<span class="mono" style="width:' + Math.round(font * 5) + 'px">' + x.band + ' ' + (x.band === 'FM' ? x.freq.toFixed(1) : x.freq) + '</span>'
+                    + '<span class="nm"></span>'
                     + '<span class="tag">' + x.band + '</span>';
                 b.children[2].textContent = x.name;
                 b.addEventListener('click', () => tuneTo(x.band, x.freq));
@@ -3983,7 +4837,7 @@
             }
 
             b.innerHTML = '<span style="width:22px;display:flex;justify-content:center">' + ico + '</span>'
-                + '<span class="mono" style="width:24px">' + ('0' + (i + 1)).slice(-2) + '</span>'
+                + '<span class="mono" style="width:' + Math.round(font * 1.5) + 'px">' + ('0' + (i + 1)).slice(-2) + '</span>'
                 + '<span class="nm"></span>'
                 + '<span class="mono">' + (t.len ? fmt(t.len) : '--:--') + '</span>'
                 + '<span class="tag">' + (t.type === 'YT' ? linkTag(t.link) : 'MP3') + '</span>';
@@ -4102,7 +4956,7 @@
         }
 
         renderRows(ui.list, skin.playlist.row, skin.playlist.font);
-        renderRows(ui.bigList, 36, 17);
+        renderRows(ui.bigList, (skin.bigList && skin.bigList.row) || 36, (skin.bigList && skin.bigList.font) || 17);
 
         const c = state.mode === 'radio' ? '(채널 ' + state.found.length + ')' : '(' + state.files.length + '곡)';
 
@@ -4264,6 +5118,35 @@
 
         }
 
+        for (const b of Object.keys(ui.bands2)) {
+
+            ui.bands2[b].classList.toggle('on', on && state.mode === 'radio' && state.band === b);
+
+        }
+
+        if (ui.freq) {
+
+            const fm = state.band === 'FM';
+
+            ui.freq.children[0].textContent = on ? state.band : '';
+            ui.freq.children[1].textContent = on ? (fm ? state.fm.toFixed(1) : String(state.am)) : '';
+            ui.freq.children[2].textContent = on ? (fm ? 'MHz' : 'kHz') : '';
+
+        }
+
+        // 겹쳐 보이는 화면: 목록은 S.modes(라디오) 때, 유튜브 링크 칸은 유튜브 때. 라디오는 목록을 위로 올려 넓게
+        if (ui.screen) {
+
+            const S = skin.screen;
+            const show = S.modes.indexOf(state.mode) >= 0;
+
+            ui.screen.classList.toggle('hidden', !show);
+            ui.screenYt.classList.toggle('hidden', state.mode !== 'yt' || !S.ytBg);
+            ui.screenList.style.transform = radio ? 'translateY(' + (-S.radioUp) + 'px)' : '';
+            ui.list.style.height = (skin.playlist.box[3] + (radio ? S.radioUp : 0)) + 'px';
+
+        }
+
         if (ui.powerLed) {
 
             ui.powerLed.classList.toggle('hidden', !on);
@@ -4290,7 +5173,10 @@
             // 한 칸에 12도. 표시가 그림에 있는 노브(스킨 2)는 원래 3시를 보고 있어서 12시로 돌려 놓는다
             const steps = state.band === 'FM' ? Math.round((state.fm - 88) * 10) : Math.round((state.am - 531) / 9);
 
-            rotate(ui.tKnob, steps * 12 - (skin.tuningKnob.mark ? 0 : 90));
+            // zero: 그림이 처음부터 바로 서 있는 노브는 보정하지 않는다 (안드로이드 세로 스킨)
+            const zero = skin.tuningKnob.zero !== undefined ? skin.tuningKnob.zero : (skin.tuningKnob.mark ? 0 : 90);
+
+            rotate(ui.tKnob, steps * 12 - zero);
 
         }
 
@@ -4338,6 +5224,7 @@
         }
 
         setScroll(ui.title, title, on && !engine.el.paused);
+        syncNowPlaying(on, radio, t);
 
         if (ui.artist) {
 
@@ -4530,6 +5417,13 @@
 
             }
 
+            // 턴테이블은 라디오일 때 숨긴다 (그 자리에 찾은 채널 목록)
+            if (ui.turntable) {
+
+                ui.turntable.classList.toggle('hidden', state.mode === 'radio');
+
+            }
+
             const playing = on && (running || state.mode === 'radio');
 
             // 스피커 콘: 저음 세기에 따라 매 순간 앞뒤로 떨린다
@@ -4555,9 +5449,42 @@
 
 
     // 창 크기에 맞춰 스킨 전체를 비율 그대로 키우고 줄인다
+    // 안드로이드 세로 화면이면 세로 전용 스킨, 아니면 고른 스킨
+    function skinName() {
+
+        if (api.portraitSkin && window.innerHeight > window.innerWidth) {
+
+            if (state.pskin && window.SKINS[state.pskin] && window.SKINS[state.pskin].portrait) {
+
+                return state.pskin;
+
+            }
+
+            if (window.SKINS[api.portraitSkin]) {
+
+                return api.portraitSkin;
+
+            }
+
+        }
+
+        return state.skin;
+
+    }
+
+
     function resize() {
 
         if (!skin) {
+
+            return;
+
+        }
+
+        // 휴대폰을 돌려 세로 ↔ 가로가 바뀌면 화면을 새로 만든다
+        if (skin !== window.SKINS[skinName()]) {
+
+            build();
 
             return;
 
@@ -4567,7 +5494,20 @@
         const H = window.innerHeight;
         const full = Math.abs(W / H - skin.width / skin.height) > 0.01;
 
-        if (full && skin.fill) {
+        if (full && skin.fill && api.keepRatio) {
+
+            // 안드로이드 가로 화면: 몸체 비율을 지키고 남는 양옆(위아래)은 검게
+            const f = skin.fill;
+            const k = Math.min(W / f[2], H / f[3]);
+            const ox = (W - f[2] * k) / 2 - f[0] * k;
+            const oy = (H - f[3] * k) / 2 - f[1] * k;
+
+            document.body.classList.add('full');
+            stage.style.setProperty('--cx', 1);
+            stage.style.setProperty('--cy', 1);
+            stage.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
+
+        } else if (full && skin.fill) {
 
             // 최대화: 몸체만 화면 가로 · 세로에 꽉 채우고, 바탕화면은 검게 가린다
             const f = skin.fill;
@@ -4604,6 +5544,19 @@
 
         }
 
+        // 세로 스킨은 따로 기억한다 (가로 스킨 1 · 2 는 그대로)
+        if (window.SKINS[name].portrait) {
+
+            state.pskin = name;
+            state.bigList = false;
+            state.eqOpen = false;
+            build();
+            save();
+
+            return;
+
+        }
+
         state.skin = name;
         state.bigList = false;
         state.eqOpen = false;
@@ -4624,13 +5577,20 @@
 
         if (s) {
 
-            for (const k of ['skin', 'band', 'fm', 'am', 'repeat', 'shuffle', 'volume', 'eqOn', 'preset', 'current']) {
+            for (const k of ['skin', 'pskin', 'band', 'fm', 'am', 'repeat', 'shuffle', 'volume', 'eqOn', 'preset', 'current']) {
 
                 if (s[k] !== undefined) {
 
                     state[k] = s[k];
 
                 }
+
+            }
+
+            // 세로 스킨 순서를 바꾼 뒤(카세트 데크가 기본) 처음 켤 때는 예전 선택을 버리고 기본 스킨으로
+            if (s.pskinV !== 2) {
+
+                state.pskin = api.portraitSkin;
 
             }
 
