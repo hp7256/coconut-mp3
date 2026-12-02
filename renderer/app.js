@@ -5,6 +5,15 @@
 
     const api = window.api;
     const engine = new window.AudioEngine();
+
+    // 소리 장치(AudioContext)는 사람이 누른 순간에만 깨울 수 있다
+    // 유튜브 주소를 받아 오는 동안 기다리다 깨우면 늦어서 "재생 중" 인데 소리가 안 나는 일이 생긴다 (휴대폰 앱 첫 재생)
+    // 그래서 화면을 누를 때마다 미리 깨워 둔다
+    for (const type of ['pointerdown', 'touchend', 'keydown']) {
+
+        document.addEventListener(type, () => engine.resume(), true);
+
+    }
     const stage = document.getElementById('stage');
     let layer = null;               // 값이 있으면 mk() 가 여기에 붙인다 (세로 스킨 2 의 겹쳐 보이는 화면)
 
@@ -1555,6 +1564,7 @@
 
         }
 
+        engine.resume();
         state.current = Math.max(0, Math.min(i, state.files.length - 1));
         picks.clear();
 
