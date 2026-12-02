@@ -3409,6 +3409,16 @@
         toast('유튜브 재생목록 불러오는 중...', 60000);
         busy('유튜브 재생목록 불러오는 중...');
 
+        // 믹스(list=RD영상번호) · v= 가 있는 링크는 첫 곡을 이미 알 수 있다:
+        // 목록을 받는 동안 첫 곡 주소도 같이 받아 두면 목록이 오자마자 소리가 난다
+        const seed = (/[?&]v=([\w-]{11})/.exec(link) || /[?&]list=RD([\w-]{11})/.exec(link) || [])[1];
+
+        if (seed) {
+
+            getYtInfo('https://www.youtube.com/watch?v=' + seed);
+
+        }
+
         const r = await api.ytList(link);
 
         busy(null);
