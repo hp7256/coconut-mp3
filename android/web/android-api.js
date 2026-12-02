@@ -511,7 +511,11 @@
 
             }
 
-            door.style.backgroundPosition = -DOOR[0] + 'px ' + -DOOR[1] + 'px';
+            // 안쪽 테이프 (OLD POPS 라벨이 보이는 윗부분): 문이 열리면 살짝 올라온다
+            const tape = document.createElement('div');
+
+            tape.className = 'ctape';
+            hole.appendChild(tape);
 
         }
 
@@ -523,20 +527,24 @@
 
             open: async () => {
 
-                // 문 그림(테이프 포함)을 릴 위에 덮고, 그 아래 빈 칸을 보인 뒤 문을 앞으로 젖힌다
+                // 문 그림을 릴 위에 덮고, 문을 천천히 앞으로 젖힌다 → 테이프가 올라온다
                 hole.classList.add('show');
                 door.classList.add('show');
                 reels.forEach((r) => (r.style.visibility = 'hidden'));
                 await wait(30);
                 door.classList.add('open');
-                await wait(650);
+                hole.classList.add('open');
+                await wait(2000);
 
             },
 
             close: async () => {
 
+                // 테이프가 먼저 내려가고 문이 닫힌다
+                hole.classList.remove('open');
+                await wait(500);
                 door.classList.remove('open');
-                await wait(650);
+                await wait(1500);
                 hole.classList.remove('show');
                 door.classList.remove('show');
                 reels.forEach((r) => (r.style.visibility = ''));
@@ -596,7 +604,7 @@
 
 
     // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
-    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img]) {
+    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/door.webp', 'skins/p2/tape.webp']) {
 
         new Image().src = f;
 
