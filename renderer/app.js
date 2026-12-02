@@ -1714,6 +1714,45 @@
 
         }
 
+        // 미리 받아 둔 유튜브 주소가 막혔으면 (HTTP 403 등) 주소를 새로 받아 한 번 더
+        if (!ok && t.type === 'YT' && ytTiming && ytTiming.ready) {
+
+            logWarn('미리 받은 유튜브 주소가 막힘, 새로 받기 : ' + t.name);
+            ytInfoCache.delete(t.link);
+            toast('유튜브 다시 연결 중...', 20000);
+            busy('유튜브 다시 연결 중...');
+
+            const info2 = await getYtInfo(t.link);
+
+            if (my !== playSeq) {
+
+                return;
+
+            }
+
+            busy(null);
+
+            if (info2.ok) {
+
+                url = info2.url;
+                ok = await engine.play(url);
+
+                if (my !== playSeq) {
+
+                    return;
+
+                }
+
+                if (ok) {
+
+                    toast('', 1);
+
+                }
+
+            }
+
+        }
+
         // 휴대폰 화면이 이 소리(m4a 등 AAC)를 못 풀면, 앱이 직접 풀어서 한 번 더 (안드로이드)
         if (!ok && t.type !== 'YT' && api.pcmUrl && url) {
 
@@ -1743,7 +1782,8 @@
         }
 
         // 유튜브 주소를 직접 못 열면 예비 방식(yt-dlp → MP3 흐름)으로 한 번 더
-        if (!ok && t.type === 'YT' && t.link) {
+        // (휴대폰 앱에는 이 방식이 없다)
+        if (!ok && t.type === 'YT' && t.link && !api.android) {
 
             toast('다른 방식으로 다시 연결 중...', 20000);
             ok = await engine.play('proxy://ytpipe/?u=' + encodeURIComponent(t.link));
