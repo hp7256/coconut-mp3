@@ -1587,6 +1587,12 @@
 
         if (t.type === 'YT') {
 
+            if (api.log) {
+
+                api.log('유튜브 열기 시작 ' + (state.current + 1) + '번 : ' + t.name);
+
+            }
+
             if (!t.link) {
 
                 toast('이 유튜브 항목에는 링크가 없습니다. 링크를 다시 넣고 재생해 주세요', 6000);
@@ -3307,6 +3313,13 @@
     async function playLink() {
 
         const link = state.url.trim();
+
+        // 무엇을 눌렀는지 기록 (휴대폰에서 링크 재생이 안 될 때 원인 찾기)
+        if (api.log) {
+
+            api.log('링크 재생 누름: ' + (link || '(빈 칸)') + ' / 모드 ' + state.mode);
+
+        }
 
         if (!isLink(link)) {
 
