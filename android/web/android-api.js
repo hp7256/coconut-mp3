@@ -528,26 +528,29 @@
 
             open: async () => {
 
-                // 닫힌 데크 그림(문)을 덮고 천천히 앞으로 젖힌다. 뒤에는 열린 데크 그림 (테이프가 올라온 모습)
+                // 닫힌 데크 그림(문)을 덮고 천천히 앞으로 젖힌다 (애니메이션은 android.css 의 cdoorOpen)
+                hole.classList.remove('closing');
+                door.classList.remove('closing');
                 hole.classList.add('show');
                 door.classList.add('show');
                 reels.forEach((r) => (r.style.visibility = 'hidden'));
                 await wait(30);
-                door.classList.add('open');
-                await wait(1900);
-                door.classList.add('gone');
-                await wait(350);
+                hole.classList.add('opening');
+                door.classList.add('opening');
+                await wait(3000);
 
             },
 
             close: async () => {
 
-                door.classList.remove('gone');
-                await wait(250);
-                door.classList.remove('open');
-                await wait(1600);
-                hole.classList.remove('show');
-                door.classList.remove('show');
+                hole.classList.remove('opening');
+                door.classList.remove('opening');
+                void door.offsetWidth;
+                hole.classList.add('closing');
+                door.classList.add('closing');
+                await wait(2650);
+                hole.classList.remove('show', 'closing');
+                door.classList.remove('show', 'closing');
                 reels.forEach((r) => (r.style.visibility = ''));
 
             }

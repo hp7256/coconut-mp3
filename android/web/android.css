@@ -107,16 +107,35 @@ body.portrait .helpbox.phone th{white-space:normal;word-break:keep-all;width:92p
 .amenu-btns{display:flex;gap:10px}
 .amenu-btns .amenu-item{justify-content:center;margin:4px 0 0}
 
-/* 꺼내기: 세로 스킨 1 카세트 데크 (문이 천천히 앞으로 젖혀지면 테이프가 올라온 열린 그림) */
+/* 꺼내기: 세로 스킨 1 카세트 데크 (딸깍 → 문이 천천히 앞으로 젖혀짐 → 테이프가 올라온 열린 모습, 닫기는 거꾸로) */
 .cdoor-hole,.cdoor{position:absolute;display:none;pointer-events:none}
 .cdoor-hole.show,.cdoor.show{display:block}
-.cdoor-hole{background:url(skins/p2/deck-open.webp) 0 0/100% 100%}
-.cdoor{background:url(skins/p2/door.webp) 0 0/100% 100%;transform-origin:50% 97%;transform:perspective(2000px) rotateX(0);
-  transition:transform 1.6s cubic-bezier(.45,.05,.35,1),opacity .3s}
-.cdoor.open{transform:perspective(2000px) rotateX(-60deg);transition-duration:1.9s,.3s}
-.cdoor.open.gone{opacity:0}
-.cdoor-lab{position:absolute;inset:0;background-image:url(skins/p2/skin.webp);background-size:941px 1740px;transition:opacity .8s}
-.cdoor.open .cdoor-lab{opacity:0}
+.cdoor-hole{background:url(skins/p2/deck-open.webp) 0 0/100% 100%;filter:brightness(.3)}
+.cdoor{background:url(skins/p2/door.webp) 0 0/100% 100%;transform-origin:50% 97%;transform:perspective(2000px) rotateX(0)}
+.cdoor-lab{position:absolute;inset:0;background-image:url(skins/p2/skin.webp);background-size:941px 1740px}
+.cdoor.opening{animation:cdoorOpen 3s linear forwards}
+.cdoor.opening .cdoor-lab{animation:cdoorLabOut 3s linear forwards}
+.cdoor-hole.opening{animation:cdoorLight 3s ease-out forwards}
+.cdoor.closing{animation:cdoorClose 2.6s linear forwards}
+.cdoor.closing .cdoor-lab{animation:cdoorLabIn 2.6s linear forwards}
+.cdoor-hole.closing{animation:cdoorDark 2.6s ease-in forwards}
+@keyframes cdoorOpen{
+  0%{transform:perspective(2000px) rotateX(0);opacity:1;animation-timing-function:ease-out}
+  7%{transform:perspective(2000px) rotateX(-6deg);animation-timing-function:ease-in-out}
+  13%{transform:perspective(2000px) rotateX(-3deg);animation-timing-function:cubic-bezier(.4,0,.3,1)}
+  88%{opacity:1}
+  84%{transform:perspective(2000px) rotateX(-62deg);animation-timing-function:ease-in-out}
+  100%{transform:perspective(2000px) rotateX(-60deg);opacity:0}}
+@keyframes cdoorClose{
+  0%{transform:perspective(2000px) rotateX(-60deg);opacity:0;animation-timing-function:ease-in-out}
+  12%{transform:perspective(2000px) rotateX(-61deg);opacity:1;animation-timing-function:cubic-bezier(.5,0,.75,.6)}
+  88%{transform:perspective(2000px) rotateX(1.5deg);animation-timing-function:ease-out}
+  94%{transform:perspective(2000px) rotateX(-1deg)}
+  100%{transform:perspective(2000px) rotateX(0);opacity:1}}
+@keyframes cdoorLabOut{0%,10%{opacity:1}40%,100%{opacity:0}}
+@keyframes cdoorLabIn{0%,65%{opacity:0}100%{opacity:1}}
+@keyframes cdoorLight{0%{filter:brightness(.3)}100%{filter:brightness(1)}}
+@keyframes cdoorDark{0%{filter:brightness(1)}100%{filter:brightness(.3)}}
 
 /* 꺼내기: 세로 스킨 2 LP 바늘 팔 */
 .turntable .tarm{position:absolute;pointer-events:none;transition:transform .85s cubic-bezier(.4,.1,.3,1),filter .3s}
