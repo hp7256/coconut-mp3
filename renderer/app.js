@@ -914,9 +914,10 @@
     }
 
 
+    // 목록(찾은 채널)에 있는 방송만 나온다: 목록에 없는데 소리가 나면 이상하므로
     function currentStation() {
 
-        const list = window.STATIONS[state.band];
+        const list = window.STATIONS[state.band].filter((st) => state.found.some((f) => f.band === state.band && f.freq === st.freq));
         const cur = state.band === 'FM' ? state.fm : state.am;
         const tol = state.band === 'FM' ? 0.15 : 10;
 
@@ -4704,6 +4705,13 @@
         }
 
         state.current = Math.min(state.current, Math.max(0, state.files.length - 1));
+
+        // 채널 목록이 비어 있으면 들어 있는 방송국을 모두 넣어 둔다 (처음 켤 때)
+        if (state.found.length === 0) {
+
+            state.found = allStations().map((x) => ({ band: x.band, freq: x.st.freq, name: x.st.name, src: x.st.src }));
+
+        }
 
         // 휴대폰: 처음 볼륨은 지금 폰 볼륨으로
         if (api.sysVolGet) {
