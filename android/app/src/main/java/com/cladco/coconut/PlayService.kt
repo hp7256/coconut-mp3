@@ -48,11 +48,14 @@ class PlayService : Service() {
 
                 if (active) {
 
+                    s.handler.removeCallbacks(s.quitLater)
                     s.show(title, sub, playing)
 
                 } else {
 
-                    s.quit()
+                    // 바로 끄지 않고 잠깐 기다린다: 곡이 바뀌는 사이에 끊기면 화면이 꺼진 채로는 다시 못 띄운다
+                    s.handler.removeCallbacks(s.quitLater)
+                    s.handler.postDelayed(s.quitLater, 15000)
 
                 }
 
@@ -91,6 +94,9 @@ class PlayService : Service() {
 
     }
 
+
+    val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    val quitLater = Runnable { quit() }
 
     private lateinit var session: MediaSessionCompat
     private var wake: PowerManager.WakeLock? = null
@@ -293,6 +299,7 @@ class PlayService : Service() {
 
     override fun onDestroy() {
 
+        handler.removeCallbacks(quitLater)
         releaseLocks()
         session.isActive = false
         session.release()

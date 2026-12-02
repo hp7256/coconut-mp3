@@ -2913,7 +2913,9 @@
 
         }
 
-        const active = on && (playing || (radio ? radioSrc !== '' : state.deck === 'pause'));
+        // 다음 곡을 여는 중(deck=play 인데 잠깐 멈춤)에도 재생 서비스를 살려 둔다
+        // (끊었다가 화면이 꺼진 채 다시 띄우면 안드로이드가 막는다: startForegroundService not allowed)
+        const active = on && (playing || (radio ? radioSrc !== '' : state.deck === 'pause' || state.deck === 'play'));
         const key = name + '|' + sub + '|' + playing + '|' + active;
 
         if (ui.npKey === key) {
