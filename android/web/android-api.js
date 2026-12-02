@@ -496,6 +496,7 @@
 
         if (!door) {
 
+            // 뒤 칸(빈 데크) · 문(테이프 + 문틀)을 데크 자리에 겹쳐 둔다
             hole = document.createElement('div');
             door = document.createElement('div');
             hole.className = 'cdoor-hole';
@@ -511,12 +512,8 @@
 
             }
 
-            // 처음엔 라벨이 보이는 닫힌 그림 그대로 → 문이 젖혀지며 라벨이 사라진다 (라벨은 안쪽 테이프에만)
-            const lab = document.createElement('div');
-
-            lab.className = 'cdoor-lab';
-            lab.style.backgroundPosition = -DOOR[0] + 'px ' + -DOOR[1] + 'px';
-            door.appendChild(lab);
+            // 테이프는 문에 실려 같이 젖혀지고, 젖혀지는 동안 위로 밀려 나온다
+            door.innerHTML = '<div class="ctape"></div><div class="cframe"></div><div class="cglass"></div>';
 
         }
 
@@ -528,14 +525,12 @@
 
             open: async () => {
 
-                // 닫힌 데크 그림(문)을 덮고 천천히 앞으로 젖힌다 (애니메이션은 android.css 의 cdoorOpen)
-                hole.classList.remove('closing');
+                // 딸깍 → 문이 테이프를 싣고 천천히 앞으로 젖혀진다 (android.css 의 cdoorOpen)
                 door.classList.remove('closing');
                 hole.classList.add('show');
                 door.classList.add('show');
                 reels.forEach((r) => (r.style.visibility = 'hidden'));
                 await wait(30);
-                hole.classList.add('opening');
                 door.classList.add('opening');
                 await wait(3000);
 
@@ -543,13 +538,11 @@
 
             close: async () => {
 
-                hole.classList.remove('opening');
                 door.classList.remove('opening');
                 void door.offsetWidth;
-                hole.classList.add('closing');
                 door.classList.add('closing');
                 await wait(2650);
-                hole.classList.remove('show', 'closing');
+                hole.classList.remove('show');
                 door.classList.remove('show', 'closing');
                 reels.forEach((r) => (r.style.visibility = ''));
 
@@ -608,7 +601,7 @@
 
 
     // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
-    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/deck-open.webp', 'skins/p2/door.webp']) {
+    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/back.webp', 'skins/p2/frame.webp', 'skins/p2/tape.webp']) {
 
         new Image().src = f;
 
