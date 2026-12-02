@@ -176,7 +176,7 @@
 
         },
         plMenuPopup: () => showPlMenu(),
-        plLoad: ask('plLoad'),
+        plLoad: () => loadPick(),
         onPlMenu: on('pl:menu'),
         onUpdMsg: on('upd:msg'),
         saveRecording: (data, label) => call('saveRecording', null, label),
@@ -194,6 +194,7 @@
         skin: '<svg viewBox="0 0 24 24"><rect x="3" y="2" width="18" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M7 6h10"/></svg>',
         save: '<svg viewBox="0 0 24 24"><path d="M4 3h13l3 3v15H4z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>',
         load: '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v11H3z"/><path d="M12 18v-6M9 15l3-3 3 3"/></svg>',
+        list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>',
         help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7"/><path d="M12 17h.01"/></svg>',
         photo: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>',
         reset: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v5h5"/></svg>',
@@ -451,14 +452,256 @@
     }
 
 
-    function showPlMenu() {
+    // -----------------------------------------------------------
+    // 꺼내기(Eject) = 재생목록 갈아 끼우기
+    //   세로 스킨 1 (카세트) : 카세트 문 열림 → 목록 → 고르기 → 문 닫힘
+    //   세로 스킨 2 (LP)     : 바늘이 옆으로 비킴 → 목록 → 고르기 → 바늘이 판 위로
+    // -----------------------------------------------------------
 
-        openMenu('재생목록', [
-            { icon: 'load', label: '재생목록 불러오기', act: () => fire('pl:menu', 'load') },
-            { icon: 'save', label: '재생목록 저장하기', act: () => fire('pl:menu', 'save') }
-        ]);
+    let pendingPl = null;               // 꺼내기 창에서 고른 재생목록 (불러오기가 바로 쓴다)
+
+    const DOOR = [68, 773, 499, 217];   // 세로 스킨 1 그림의 카세트 문 자리
+    const ARM = { img: 'arm.webp', box: [265, 65, 166.5, 188], pivot: '162.5px -6px', rest: -18 };   // 턴테이블 안 바늘 팔 (반 크기 좌표)
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+
+    function ejectFx() {
+
+        const reel = document.querySelector('#stage img[src*="skins/p2/reel"]');
+
+        if (reel) {
+
+            return cassetteFx(reel.parentElement);
+
+        }
+
+        const tt = document.querySelector('#stage .turntable');
+
+        if (tt && !tt.classList.contains('hidden') && tt.offsetWidth) {
+
+            return lpFx(tt);
+
+        }
+
+        return null;
 
     }
+
+
+    function cassetteFx(layer) {
+
+        let hole = layer.querySelector('.cdoor-hole');
+        let door = layer.querySelector('.cdoor');
+
+        if (!door) {
+
+            hole = document.createElement('div');
+            door = document.createElement('div');
+            hole.className = 'cdoor-hole';
+            door.className = 'cdoor';
+
+            for (const e of [hole, door]) {
+
+                e.style.left = DOOR[0] + 'px';
+                e.style.top = DOOR[1] + 'px';
+                e.style.width = DOOR[2] + 'px';
+                e.style.height = DOOR[3] + 'px';
+                layer.appendChild(e);
+
+            }
+
+            door.style.backgroundPosition = -DOOR[0] + 'px ' + -DOOR[1] + 'px';
+
+        }
+
+        const reels = layer.querySelectorAll('img[src*="skins/p2/reel"]');
+
+        return {
+
+            el: hole,
+
+            open: async () => {
+
+                // 문 그림(테이프 포함)을 릴 위에 덮고, 그 아래 빈 칸을 보인 뒤 문을 앞으로 젖힌다
+                hole.classList.add('show');
+                door.classList.add('show');
+                reels.forEach((r) => (r.style.visibility = 'hidden'));
+                await wait(30);
+                door.classList.add('open');
+                await wait(650);
+
+            },
+
+            close: async () => {
+
+                door.classList.remove('open');
+                await wait(650);
+                hole.classList.remove('show');
+                door.classList.remove('show');
+                reels.forEach((r) => (r.style.visibility = ''));
+
+            }
+
+        };
+
+    }
+
+
+    function lpFx(tt) {
+
+        let arm = tt.querySelector('.tarm');
+
+        // 처음 한 번: 바늘 팔을 지운 판 그림 + 따로 움직이는 팔
+        if (!arm) {
+
+            const dir = (tt.style.backgroundImage.match(/url\(["']?(.*?)turntable[^/]*["']?\)/) || [])[1] || 'skins/p1/';
+
+            arm = document.createElement('img');
+            arm.className = 'tarm';
+            arm.src = dir + ARM.img;
+            arm.style.left = ARM.box[0] + 'px';
+            arm.style.top = ARM.box[1] + 'px';
+            arm.style.width = ARM.box[2] + 'px';
+            arm.style.height = ARM.box[3] + 'px';
+            arm.style.transformOrigin = ARM.pivot;
+            tt.appendChild(arm);
+            tt.style.backgroundImage = 'url(' + dir + 'turntable0.webp)';
+
+        }
+
+        return {
+
+            el: tt,
+
+            open: async () => {
+
+                arm.style.transform = 'rotate(' + ARM.rest + 'deg)';
+                arm.classList.add('up');
+                await wait(900);
+
+            },
+
+            close: async () => {
+
+                arm.style.transform = '';
+                await wait(900);
+                arm.classList.remove('up');
+
+            }
+
+        };
+
+    }
+
+
+    // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
+    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img]) {
+
+        new Image().src = f;
+
+    }
+
+
+    async function showPlMenu() {
+
+        const fx = ejectFx();
+
+        if (fx) {
+
+            await fx.open();
+
+        }
+
+        const names = (await call('plNames')) || [];
+        const done = () => {
+
+            if (fx) {
+
+                setTimeout(() => fx.close(), 250);
+
+            }
+
+        };
+        const items = names.map((n) => ({
+            icon: 'list',
+            label: n,
+            act: () => {
+
+                pendingPl = n;
+                fire('pl:menu', 'load');
+                done();
+
+            }
+        }));
+
+        if (items.length) {
+
+            items.push('line');
+
+        }
+
+        items.push({ icon: 'load', label: '다른 곳에서 찾기', act: () => { pendingPl = '*'; fire('pl:menu', 'load'); done(); } });
+        items.push({ icon: 'save', label: '지금 목록 저장하기', act: () => { fire('pl:menu', 'save'); done(); } });
+
+        const box = openMenu('재생목록 <small>' + (names.length ? '골라 넣기' : '저장된 목록 없음') + '</small>', items, done);
+
+        // 열린 카세트 문 · 비킨 바늘이 보이게: 목록 창은 데크 아래쪽에, 데크는 어둡게 하지 않는다
+        if (fx) {
+
+            const r = fx.el.getBoundingClientRect();
+            const wrap = box.parentElement;
+            const top = Math.round(r.bottom + 8);
+
+            wrap.classList.add('below');
+            wrap.style.paddingTop = top + 'px';
+            wrap.style.setProperty('--deck', top + 'px');
+            box.style.maxHeight = (window.innerHeight - top - 12) + 'px';
+
+        }
+
+    }
+
+
+    // 재생목록 불러오기: 앱 안 금속 창에서 고른다 (꺼내기 창에서 이미 골랐으면 바로)
+    async function loadPick() {
+
+        let want = pendingPl;
+
+        pendingPl = null;
+
+        if (!want) {
+
+            const names = (await call('plNames')) || [];
+
+            if (!names.length) {
+
+                return call('plPick');
+
+            }
+
+            want = await new Promise((resolve) => {
+
+                const items = names.map((n) => ({ icon: 'list', label: n, act: () => resolve(n) }));
+
+                items.push('line');
+                items.push({ icon: 'load', label: '다른 곳에서 찾기', act: () => resolve('*') });
+                openMenu('재생목록 불러오기', items, () => resolve(null));
+
+            });
+
+        }
+
+        if (!want) {
+
+            return null;
+
+        }
+
+        return want === '*' ? call('plPick') : call('plLoadName', want);
+
+    }
+
 
     // 다시 앱으로 돌아왔을 때 (유튜브 링크 복사 후 등)
     on('app:resume')(() => window.dispatchEvent(new Event('focus')));

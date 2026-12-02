@@ -186,6 +186,42 @@ class Bridge(private val act: MainActivity) {
 
             "plLoad" -> pickPlaylist(id)
 
+            // 저장된 재생목록 이름들 (화면의 금속 창에서 고른다)
+            "plNames" -> {
+
+                val arr = JSONArray()
+
+                for ((n, _) in plList()) {
+
+                    arr.put(n.substringBeforeLast('.'))
+
+                }
+
+                reply(id, arr)
+
+            }
+
+            // 이름으로 불러오기
+            "plLoadName" -> {
+
+                val want = args.optString(0, "")
+                val hit = plList().firstOrNull { it.first.substringBeforeLast('.') == want }
+
+                if (hit != null) {
+
+                    reply(id, loadPlaylist(hit.second))
+
+                } else {
+
+                    reply(id, JSONObject().put("ok", false).put("error", "재생목록을 찾지 못했습니다: " + want))
+
+                }
+
+            }
+
+            // 다른 곳에서 찾기 (파일 고르기)
+            "plPick" -> plPicker(id)
+
             "coverPick" -> {
 
                 val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
