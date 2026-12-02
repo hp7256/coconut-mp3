@@ -646,6 +646,50 @@ function ytCacheDir() {
 const ytPrefetchQueue = [];
 const ytPrefetchBusy = {};          // 링크 → 받기 끝나면 풀리는 약속(Promise)
 let ytPrefetchRunning = false;
+let ytPrefetchNow = null;           // 지금 미리 받는 중인 일 { p, link, t0, base, stopped }
+
+
+// yt-dlp.exe 는 안에서 프로그램을 하나 더 띄우므로 윈도우에서는 통째로 끈다
+function killTree(p) {
+
+    try {
+
+        if (process.platform === 'win32' && p.pid) {
+
+            spawn('taskkill', ['/pid', String(p.pid), '/T', '/F'], { windowsHide: true });
+
+        } else {
+
+            p.kill();
+
+        }
+
+    } catch (e) {
+
+        // 이미 끝났으면 그대로
+    }
+
+}
+
+
+// 사용자가 곡을 틀면 다른 곡 미리 받기는 멈춘다 (yt-dlp 두 개가 같이 돌면 둘 다 느려진다)
+// keep 링크는 멈추지 않는다. 멈춘 곡은 재생이 자리 잡은 뒤 다시 미리 받는다.
+function stopYtPrefetch(keep) {
+
+    ytPrefetchQueue.length = 0;
+
+    const j = ytPrefetchNow;
+
+    if (!j || j.link === keep || j.stopped) {
+
+        return;
+
+    }
+
+    j.stopped = true;
+    killTree(j.p);
+
+}
 
 
 function ytPrefetch(link) {
@@ -708,7 +752,17 @@ function runYtPrefetch() {
 
     });
 
+    const job = { p: p, link: link, t0: t0, base: base, stopped: false };
+
+    ytPrefetchNow = job;
+
     const done = () => {
+
+        if (ytPrefetchNow === job) {
+
+            ytPrefetchNow = null;
+
+        }
 
         delete ytPrefetchBusy[link];
         release();
@@ -722,6 +776,37 @@ function runYtPrefetch() {
     p.on('close', (code) => {
 
         const file = out.trim().split(/\r?\n/).pop();
+
+        // 사용자가 다른 곡을 틀어서 멈춘 것: 받다 만 파일은 지운다
+        if (job.stopped) {
+
+            writeLog('유튜브 미리 받기 멈춤 (다른 곡 재생) ' + (Date.now() - t0) + 'ms : ' + link);
+
+            try {
+
+                const dir = path.dirname(base);
+                const pre = path.basename(base);
+
+                for (const n of fs.readdirSync(dir)) {
+
+                    if (n.indexOf(pre) === 0) {
+
+                        fs.unlinkSync(path.join(dir, n));
+
+                    }
+
+                }
+
+            } catch (e) {
+
+                // 지우지 못하면 다음에 정리
+            }
+
+            done();
+
+            return;
+
+        }
 
         if (code === 0 && file && fs.existsSync(file)) {
 
@@ -744,6 +829,7 @@ function runYtPrefetch() {
 function ytPipeResponse(link) {
 
     stopRadio();
+    stopYtPrefetch(null);
 
     writeLog('유튜브 예비 방식으로 재생: ' + link);
 
@@ -2051,7 +2137,21 @@ function setupIpc() {
     ipcMain.handle('rec:save', (e, data, label) => saveRecording(data, label));
 
     // 유튜브: 재생용 오디오 주소와 제목 얻기
-    ipcMain.handle('yt:info', (e, link) => runYtInfo(link));
+    ipcMain.handle('yt:info', (e, link) => {
+
+        stopYtPrefetch(link);
+
+        // 빨리 여러 곡을 누르면 앞서 누른 곡의 정보 받기는 그만둔다
+        if (ytInfoNow && ytInfoNow.link !== link) {
+
+            ytInfoNow.stopped = true;
+            killTree(ytInfoNow.p);
+
+        }
+
+        return runYtInfo(link);
+
+    });
 
     // 화면 쪽에서 남기는 기록 (느릴 때 원인 찾기용)
     ipcMain.on('app:log', (e, text) => writeLog(String(text).slice(0, 500)));
@@ -2076,10 +2176,24 @@ function setupIpc() {
 
     ipcMain.handle('yt:cache-get', async (e, link) => {
 
-        // 지금 미리 받는 중인 곡이면 끝날 때까지 기다린다 (새로 또 받지 않게)
+        // 지금 미리 받는 중인 곡: 거의 다 받았으면(6초 넘게 받는 중) 기다리고,
+        // 막 시작했으면 멈추고 바로 주소를 받아 튼다 (기다리는 것보다 빠르다)
         if (ytPrefetchBusy[link]) {
 
-            await ytPrefetchBusy[link];
+            if (ytPrefetchNow && ytPrefetchNow.link === link && Date.now() - ytPrefetchNow.t0 < 6000) {
+
+                stopYtPrefetch(null);
+
+            } else {
+
+                await ytPrefetchBusy[link];
+
+            }
+
+        } else if (!(ytCache[link] && fs.existsSync(ytCache[link]))) {
+
+            // 받아 둔 파일이 없으면 곧 주소를 받아야 하므로 다른 곡 미리 받기는 멈춘다
+            stopYtPrefetch(null);
 
         }
 
@@ -2267,6 +2381,9 @@ function runYtList(link) {
 }
 
 
+let ytInfoNow = null;               // 지금 정보 받는 중인 일 { p, link, stopped }
+
+
 function runYtInfo(link, plain) {
 
     return new Promise((resolve) => {
@@ -2274,6 +2391,9 @@ function runYtInfo(link, plain) {
         const args = ['-f', 'bestaudio/best', '--no-playlist', '--print', '%(title)s', '--print', '%(duration)s', '--print', '%(http_headers)j', '-g', link];
         const p = ytSpawn(args, plain);
         const t0 = Date.now();
+        const job = { p: p, link: link, stopped: false };
+
+        ytInfoNow = job;
         let out = '';
         let err = '';
 
@@ -2292,6 +2412,22 @@ function runYtInfo(link, plain) {
         p.on('error', () => resolve({ ok: false, error: 'yt-dlp 프로그램을 찾을 수 없습니다 (bin 폴더 확인)' }));
 
         p.on('close', (code) => {
+
+            if (ytInfoNow === job) {
+
+                ytInfoNow = null;
+
+            }
+
+            // 다른 곡을 눌러서 그만둔 것
+            if (job.stopped) {
+
+                writeLog('유튜브 정보 받기 그만둠 (다른 곡) ' + (Date.now() - t0) + 'ms : ' + link);
+                resolve({ ok: false, error: '다른 곡을 골라 그만두었습니다' });
+
+                return;
+
+            }
 
             // 정보 받는 데 걸린 시간 (느릴 때 원인 찾기용)
             writeLog('유튜브 정보 ' + (Date.now() - t0) + 'ms : ' + link);
