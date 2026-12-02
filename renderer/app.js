@@ -3321,6 +3321,30 @@
 
         }
 
+        // 링크 칸이 비어 있으면: 목록에서 고른 곡(없으면 지금 곡)이 유튜브 · 링크 곡이면 그 곡을 재생
+        if (!link) {
+
+            const pick = picks.size === 1 ? state.files.indexOf([...picks][0]) : state.current;
+            const t = state.files[pick];
+
+            if (t && t.type === 'YT') {
+
+                if (state.mode === 'radio') {
+
+                    state.mode = 'yt';
+                    stopRadio();
+                    renderList();
+
+                }
+
+                playIndex(pick);
+
+                return;
+
+            }
+
+        }
+
         if (!isLink(link)) {
 
             toast('유튜브 · 사운드클라우드 · 밴드캠프 · 네이버TV · 카카오TV · 비메오 링크를 넣어 주세요', 5000);
