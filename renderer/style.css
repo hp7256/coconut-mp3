@@ -337,3 +337,9 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
 .amenu-item:hover{filter:brightness(1.18)}
 .amenu-item.pl-other{color:#ffb547}
 .amenu-item.pl-other .amenu-ico svg{stroke:#ffb547}
+
+/* 스킨 1 왼쪽 버튼 칸: 비슷한 크기 6칸 (아이콘 위, 글자 아래) */
+.mb.sq{flex-direction:column;justify-content:center;gap:6px;padding:0;white-space:normal;text-align:center;line-height:1.1;font-size:16px}
+.mb.sq svg{transform:scale(1.45);margin-bottom:6px}
+.mb.sq .ytico{transform:scale(1.45);margin-bottom:6px}
+.mb.sq .ytico svg{transform:none;margin:0}

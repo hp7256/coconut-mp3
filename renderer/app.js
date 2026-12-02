@@ -847,6 +847,7 @@
     function icon(kind) {
 
         const svg = {
+            skin: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e9e9e9" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="2" width="18" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M7 6h10"/></svg>',
             prev: '<svg width="20" height="18" viewBox="0 0 20 18"><rect x="2" y="2" width="3" height="14" fill="#fff"/><path d="M18 2v14L6 9z" fill="#fff"/></svg>',
             next: '<svg width="20" height="18" viewBox="0 0 20 18"><rect x="15" y="2" width="3" height="14" fill="#fff"/><path d="M2 2v14l12-7z" fill="#fff"/></svg>',
             search: '<svg width="18" height="18" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 13l5 5" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>',
@@ -3245,7 +3246,7 @@
         if (skin.powerButton) {
 
             // 전원 버튼을 코드로 그린다 (스킨 1)
-            const pb = mk('button', 'mb left', skin.powerButton);
+            const pb = mk('button', 'mb' + (skin.powerButton[3] > 50 ? ' sq' : ' left'), skin.powerButton);
 
             pb.type = 'button';
             pb.innerHTML = icon('power') + '<span>전원</span>';
@@ -3278,7 +3279,7 @@
 
         for (const m of skin.modes) {
 
-            const b = mk('button', 'mb' + (m.left ? ' left' : '') + (m.box[2] < 120 ? ' narrow' : ''), m.box);
+            const b = mk('button', 'mb' + (m.sq ? ' sq' : '') + (m.left ? ' left' : '') + (m.box[2] < 120 && !m.sq ? ' narrow' : ''), m.box);
 
             b.type = 'button';
             b.innerHTML = (m.icon ? icon(m.icon) : '') + '<span' + (m.small ? ' style="font:600 15px \'Bahnschrift SemiCondensed\',sans-serif"' : '') + '>' + m.label + '</span>';

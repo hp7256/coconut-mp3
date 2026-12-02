@@ -29,20 +29,19 @@ window.SKINS = {
             next: [1021, 122, 126, 44],                 // 다음 곡
             eject: [1156, 122, 126, 44]
         },
-        // 왼쪽 버튼 칸 (한 칸으로 합침): 전원 · MP3 · YouTube 는 크게, 라디오 옆에 FM / AM 작게
+        // 왼쪽 버튼 칸: 비슷한 크기 6칸 (전원 · 스킨 변경 / MP3 · YouTube / 라디오 · FM+AM 위아래)
         modePanel: [28, 192, 216, 240],
-        powerButton: [39, 202, 194, 37],
-        powerLed: [57, 215],
+        powerButton: [47, 202, 84, 70],
+        powerLed: [53, 208],
         modes: [
-            // 두 스킨 같은 순서: MP3 → YouTube → 라디오(+FM/AM) → 스킨 변경
-            { id: 'mp3', label: 'MP3', icon: 'note', box: [39, 248, 194, 37], left: true },
-            { id: 'yt', label: 'YouTube', icon: 'yt', box: [39, 294, 194, 37], left: true },
-            { id: 'radio', label: '라디오', icon: 'radio', box: [39, 340, 92, 37], left: true },
-            { id: 'skin', label: '스킨 변경', box: [39, 386, 194, 37] }
+            { id: 'mp3', label: 'MP3', icon: 'note', box: [47, 280, 84, 70], sq: true },
+            { id: 'yt', label: 'YouTube', icon: 'yt', box: [141, 280, 84, 70], sq: true },
+            { id: 'radio', label: '라디오', icon: 'radio', box: [47, 358, 84, 70], sq: true },
+            { id: 'skin', label: '스킨 변경', icon: 'skin', box: [141, 202, 84, 70], sq: true }
         ],
         bands: {
-            FM: [136, 340, 46, 37],
-            AM: [187, 340, 46, 37]
+            FM: [141, 358, 84, 31],
+            AM: [141, 397, 84, 31]
         },
         dial: { box: [333, 208, 901, 132], fm0: 462.84, fmStep: 34.367, ox: 310, k: 0.9044 },
         // 노브 중심은 스킨 그림의 노브 홈(둥근 테)으로 잰 자리 (1469.3, 274.3) · (1329.4, 274.3)
