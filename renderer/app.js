@@ -1582,6 +1582,47 @@
 
         }
 
+        // 미리 받아 둔 유튜브 주소가 막혔으면 (HTTP 403 등) 주소를 새로 받아 한 번 더
+        if (!ok && t.type === 'YT' && ytTiming && ytTiming.ready) {
+
+            if (api.log) {
+
+                api.log('미리 받은 유튜브 주소가 막힘, 새로 받기 : ' + t.name);
+
+            }
+
+            ytInfoCache.delete(t.link);
+            toast('유튜브 다시 연결 중...', 20000);
+
+            const info2 = await getYtInfo(t.link);
+
+            if (my !== playSeq) {
+
+                return;
+
+            }
+
+            if (info2.ok) {
+
+                url = info2.url;
+                ok = await engine.play(url);
+
+                if (my !== playSeq) {
+
+                    return;
+
+                }
+
+                if (ok) {
+
+                    toast('', 1);
+
+                }
+
+            }
+
+        }
+
         // 유튜브: 정보 받기 · 소리 열기에 걸린 시간을 log.txt 에 남긴다
         if (t.type === 'YT' && ytTiming && api.log) {
 
@@ -1591,7 +1632,8 @@
         }
 
         // 유튜브 주소를 직접 못 열면 예비 방식(yt-dlp → MP3 흐름)으로 한 번 더
-        if (!ok && t.type === 'YT' && t.link) {
+        // (휴대폰 앱에는 이 방식이 없다)
+        if (!ok && t.type === 'YT' && t.link && !api.android) {
 
             toast('다른 방식으로 다시 연결 중...', 20000);
             ok = await engine.play('proxy://ytpipe/?u=' + encodeURIComponent(t.link));
