@@ -9,7 +9,7 @@ from PIL import Image
 
 OUT = 'android/web/skins/land/'
 PAD = 4                              # 스피커 그림: 링 바깥으로 조금 더 (가장자리는 흐리게 섞는다)
-HOLE = 12                            # 메울 자리: 링 바깥으로 (위 · 옆)
+HOLES = {'skin1': 20, 'skin2': 12}    # 메울 자리: 링 바깥으로 (위 · 옆). 스킨 1 은 링 둘레에 밝은 테가 20px 까지 번져 있다
 SHADOW = 34                          # 링 아래로 드리운 그림자 길이 (메울 자리는 아래로 이만큼 더 길다)
 
 # 조각을 그려도 되는 세로 범위 (스킨 그림 y): 스킨 2 는 스피커 바로 위(426~431)에, 스킨 1 은 아래(888)에 판 경계선이 있다
@@ -75,6 +75,7 @@ for name, sides in SPEAKERS.items():
 
     skin = np.asarray(Image.open('renderer/skins/%s/skin.webp' % name).convert('RGBA')).astype(np.float32)
     H, W = skin.shape[:2]
+    HOLE = HOLES[name]
     rng = np.random.default_rng(3)
 
     for side, (cx, cy, rx, ry) in sides.items():
@@ -94,8 +95,15 @@ for name, sides in SPEAKERS.items():
         hole = ellipse(w, h, cx - x0, hcy - y0, hx, hy, 1) > 0.5
         metal = (crop[..., 3] > 250) & ~hole
         ref = np.median(rgb[metal], axis=0)
-        metal &= np.abs(cv2.GaussianBlur(rgb, (0, 0), 3) - ref).max(axis=2) < 34
-        metal = cv2.erode(metal.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        # 그늘진 금속(둘레보다 어두운 곳)도 금속이다: 빼 버리면 메운 자리가 그 옆에서 밝게 떠 보인다
+        #   다른 칸의 테두리 · 나사처럼 확 다른 것만 뺀다
+        metal &= np.abs(cv2.GaussianBlur(rgb, (0, 0), 3) - ref).max(axis=2) < 62
+        clipx, clipy = XCLIP[name][side], CLIP[name]
+        metal[:, :max(0, clipx[0] - x0)] = False
+        metal[:, max(0, clipx[1] - x0):] = False
+        metal[:max(0, clipy[0] - y0)] = False
+        metal[max(0, clipy[1] - y0):] = False
+        metal = cv2.erode(metal.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
 
         # 몸체 가장자리 띠 (가장자리에서 30px 까지 서서히)
         ex = EDGE[name][side] - x0
