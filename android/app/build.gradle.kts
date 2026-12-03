@@ -20,8 +20,8 @@ android {
         applicationId = "com.cladco.coconut"
         minSdk = 24
         targetSdk = 35
-        versionCode = 32
-        versionName = "0.4.10"
+        versionCode = 33
+        versionName = "0.4.11"
 
     }
 
