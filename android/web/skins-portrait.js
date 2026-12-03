@@ -153,11 +153,11 @@ window.SKINS.p2 = {
     tuningKnob: { img: 'knobT.png', x: 205, y: 1267, s: 110, zero: 0 },
     volumeKnob: { img: 'knobV.png', x: 364, y: 1458, s: 210 },
     reels: [
-        { img: 'reelL.png', x: 170, y: 848, s: 84 },
-        { img: 'reelR.png', x: 366, y: 848, s: 84 }
+        { img: 'door-reel-l.png', x: 186.19, y: 835.46, s: 81.73 },
+        { img: 'door-reel-r.png', x: 357.22, y: 835.46, s: 81.73 }
     ],
-    // 꺼내기(EJECT): 은색 카세트 문이 앞으로 열리고 두께 있는 테이프가 올라온다 (PC 스킨 1 과 같은 화면 코드)
-    door: { box: [22, 725, 576, 285], tape: [54, 57, 468, 202], rise: 50, thick: 30, persp: 4000, clip: true },
+    // 꺼내기(EJECT): PC 스킨 1 과 같은 그림 · 같은 움직임 (문이 앞으로 눕고 테이프가 조금 내려온다). 값은 android/tools/make-door-p2.py 가 출력한다
+    door: { art: true, back: [53, 728, 514.59, 280], box: [74.19, 735.57, 472.22, 263.35], tape: [107.49, 762.81, 405.62, 205.84], angle: 80, drop: 33.3, dropPow: 2.75, persp: 2258, edge: 9.41 },
     // 라디오: 카세트 자리에 방송 목록 (유튜브 줄은 표시창 아래에 늘 있다)
     screen: { box: [26, 720, 574, 356], modes: ['radio'], radioUp: 108 },
     yt: {

@@ -481,55 +481,105 @@
     }
 
 
-    function lpFx(tt) {
+    // 바늘 팔 만들기 (한 번만): 바늘 팔을 지운 판 그림 + 따로 움직이는 팔 + 팔 그림자
+    //   팔과 그림자는 처음부터 따로 그려 두고 transform · opacity 만 바꾼다 → 끊기지 않고 부드럽게 움직인다
+    function lpArm(tt) {
 
-        let arm = tt.querySelector('.tarm');
+        let arm = tt.querySelector('.tarm:not(.tarmsh)');
 
-        // 처음 한 번: 바늘 팔을 지운 판 그림 + 따로 움직이는 팔
-        if (!arm) {
+        if (arm) {
 
-            const dir = (tt.style.backgroundImage.match(/url\(["']?(.*?)turntable[^/]*["']?\)/) || [])[1] || 'skins/p1/';
-
-            arm = document.createElement('img');
-            arm.className = 'tarm';
-            arm.src = dir + ARM.img;
-            arm.style.left = ARM.box[0] + 'px';
-            arm.style.top = ARM.box[1] + 'px';
-            arm.style.width = ARM.box[2] + 'px';
-            arm.style.height = ARM.box[3] + 'px';
-            arm.style.transformOrigin = ARM.pivot;
-            tt.appendChild(arm);
-            tt.style.backgroundImage = 'url(' + dir + 'turntable0.webp)';
+            return { arm: arm, sh: tt.querySelector('.tarmsh') };
 
         }
+
+        const dir = (tt.style.backgroundImage.match(/url\(["']?(.*?)turntable[^/]*["']?\)/) || [])[1] || 'skins/p1/';
+
+        const make = (cls) => {
+
+            const el = document.createElement('img');
+
+            el.className = cls;
+            el.src = dir + ARM.img;
+            el.style.left = ARM.box[0] + 'px';
+            el.style.top = ARM.box[1] + 'px';
+            el.style.width = ARM.box[2] + 'px';
+            el.style.height = ARM.box[3] + 'px';
+            el.style.transformOrigin = ARM.pivot;
+            tt.appendChild(el);
+
+            return el;
+
+        };
+
+        const sh = make('tarm tarmsh');
+
+        arm = make('tarm');
+        tt.style.backgroundImage = 'url(' + dir + 'turntable0.webp)';
+
+        return { arm: arm, sh: sh };
+
+    }
+
+
+    // 바늘 팔 움직임: [시각(0~1), 각도(도), 들린 정도(0~1), 다음 구간 속도 곡선]
+    //   비키기: 살짝 들리고 → 천천히 옆으로 돌아가 → 받침대에서 살짝 멈칫. 올리기: 판 위로 돌아와 → 천천히 내려앉는다
+    const ARM_OUT = [[0, 0, 0, 'cubic-bezier(.3,0,.3,1)'], [0.2, 0, 1, 'cubic-bezier(.45,0,.2,1)'], [0.9, ARM.rest * 1.03, 1, 'ease-in-out'], [1, ARM.rest, 1, 'linear']];
+    const ARM_IN = [[0, ARM.rest, 1, 'cubic-bezier(.45,0,.2,1)'], [0.68, 0, 1, 'cubic-bezier(.4,0,.6,1)'], [1, 0, 0, 'linear']];
+
+
+    function armRun(a, keys, ms) {
+
+        const frames = (fn) => keys.map((k) => Object.assign({ offset: k[0], easing: k[3] }, fn(k[1], k[2])));
+        const opt = { duration: ms, fill: 'forwards' };
+
+        // 팔: 돌고, 들리면 아주 조금 커진다. 그림자: 들릴수록 멀어지고 짙어진다
+        const one = a.arm.animate(frames((deg, up) => ({ transform: 'rotate(' + deg + 'deg) scale(' + (1 + up * 0.025) + ')' })), opt);
+
+        a.sh.animate(frames((deg, up) => ({
+            transform: 'translate(' + (2 + up * 6) + 'px,' + (3 + up * 9) + 'px) rotate(' + deg + 'deg)',
+            opacity: 0.28 + up * 0.22
+        })), opt);
+
+        return one.finished.catch(() => null);
+
+    }
+
+
+    function lpFx(tt) {
+
+        const a = lpArm(tt);
 
         return {
 
             el: tt,
-
-            open: async () => {
-
-                arm.style.transform = 'rotate(' + ARM.rest + 'deg)';
-                arm.classList.add('up');
-                await wait(900);
-
-            },
-
-            close: async () => {
-
-                arm.style.transform = '';
-                await wait(900);
-                arm.classList.remove('up');
-
-            }
+            open: () => armRun(a, ARM_OUT, 2200),
+            close: () => armRun(a, ARM_IN, 2500)
 
         };
 
     }
 
 
+    // 턴테이블 스킨이면 바늘 팔을 미리 만들어 둔다 (처음 누를 때 그림이 바뀌는 티가 나지 않게)
+    function lpPrep() {
+
+        const tt = document.querySelector('#stage .turntable');
+
+        if (tt && !tt.classList.contains('hidden') && tt.offsetWidth) {
+
+            lpArm(tt);
+
+        }
+
+    }
+
+    setTimeout(lpPrep, 1200);
+    setTimeout(lpPrep, 4000);
+
+
     // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
-    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/door-back.png', 'skins/p2/door-frame.png', 'skins/p2/door-tape.png']) {
+    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/door-back.png', 'skins/p2/door-frame.png', 'skins/p2/door-tape.png', 'skins/p2/door-glass.png', 'skins/p2/door-edge.png']) {
 
         new Image().src = f;
 
