@@ -686,12 +686,8 @@
         d.door.classList.remove('closing');
         d.hole.classList.add('show');
         d.door.classList.add('show');
-        await wait(30);
-
-        // 은색 문이 DECK A 자리에 살짝 나타난 뒤 열린다
-        d.hole.classList.add('vis');
-        d.door.classList.add('vis');
-        await wait(240);
+        // 스킨 그림의 닫힌 문과 같은 그림이 그 자리에 겹쳐진 뒤 열린다 (바뀌는 티가 나지 않는다)
+        await wait(60);
         ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
         d.hole.classList.add('open');
         d.door.classList.add('opening');
@@ -710,9 +706,6 @@
         setTimeout(() => d.hole.classList.remove('open'), 1300);
         await wait(2650);
         ui.reels.forEach((r) => (r.style.visibility = ''));
-        d.hole.classList.remove('vis');
-        d.door.classList.remove('vis');
-        await wait(240);
         d.hole.classList.remove('show');
         d.door.classList.remove('show', 'closing');
 

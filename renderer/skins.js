@@ -74,12 +74,12 @@ window.SKINS = {
             list: [1162, 450, 40, 34]
         },
         spectrum: { box: [447, 452, 110, 30], bars: 9, barW: 10, gap: 2, small: true },
-        // 꺼내기(EJECT): DECK A 자리에 휴대폰과 같은 은색 카세트 문이 나타나 열리고 테이프가 올라온다 (그림은 tools/make-door-pc.py)
+        // 꺼내기(EJECT): DECK A 의 은색 카세트 문(스킨 그림에 그려져 있는 것과 같은 그림)이 열리고 테이프가 올라온다 (tools/make-door-pc.py · bake-door-skin1.py)
         door: { box: [418, 529, 388, 185], tape: [37, 37, 315, 131], rise: 106 },
         reels: [
-            // 릴 중심은 스킨 그림의 톱니 6개로 잰 자리 (550.3, 637.0) · (686.2, 636.9)
-            { img: 'reel.png', x: 532.3, y: 619.0, s: 36 },
-            { img: 'reel.png', x: 668.2, y: 618.9, s: 36 }
+            // 스킨 그림에 그려 넣은 테이프(door-tape.png)의 릴 중심 (547, 637) · (678, 637) (tools/bake-door-skin1.py)
+            { img: 'door-reel.png', x: 529, y: 619, s: 36 },
+            { img: 'door-reel.png', x: 660, y: 619, s: 36 }
         ],
         playlist: {
             box: [825, 573, 328, 118], row: 30, font: 15, dim: [820, 566, 362, 130],
