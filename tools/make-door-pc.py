@@ -6,9 +6,18 @@ from PIL import Image
 
 OUT = 'renderer/skins/skin1/'
 W, H = 388, 185                      # skins.js 의 door.box 크기
-TAPE = (323, 131)                    # skins.js 의 door.tape 크기
+TAPE = (315, 131)                    # skins.js 의 door.tape 크기
 
-Image.open('tools/deck-frame-android.webp').convert('RGBA').resize((W, H), Image.LANCZOS).save(OUT + 'door-frame.png')
+# 휴대폰 문틀 그림은 왼쪽 테두리가 굵고 오른쪽이 얇다 → 왼쪽 절반을 거울로 붙여 좌우를 똑같이 만들고, 글자만 원래 것을 가운데에 다시 얹는다
+src = Image.open('tools/deck-frame-android.webp').convert('RGBA')
+HALF = 295                                                   # 유리창 가운데 (원본 좌표)
+left = src.crop((0, 0, HALF, src.height))
+sym = Image.new('RGBA', (HALF * 2, src.height))
+sym.paste(left, (0, 0))
+sym.paste(left.transpose(Image.FLIP_LEFT_RIGHT), (HALF, 0))
+text = src.crop((178, 6, 418, 44))                           # CASSETTE DECK 글자 (가운데 298)
+sym.paste(text, (HALF - 120 - (298 - 298), 6))
+sym.resize((W, H), Image.LANCZOS).save(OUT + 'door-frame.png')
 Image.open('tools/deck-back-android.webp').convert('RGB').resize((W, H), Image.LANCZOS).save(OUT + 'door-back.png')
 # 테이프 라벨은 PC 스킨 1 그림의 손글씨 OLD POPS 라벨로 바꿔 붙인다
 from PIL import ImageDraw as _D

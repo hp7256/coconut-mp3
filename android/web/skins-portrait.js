@@ -153,11 +153,11 @@ window.SKINS.p2 = {
     tuningKnob: { img: 'knobT.png', x: 205, y: 1267, s: 110, zero: 0 },
     volumeKnob: { img: 'knobV.png', x: 364, y: 1458, s: 210 },
     reels: [
-        { img: 'reelL.png', x: 174, y: 847, s: 86 },
-        { img: 'reelR.png', x: 375, y: 847, s: 86 }
+        { img: 'reelL.png', x: 170, y: 848, s: 84 },
+        { img: 'reelR.png', x: 366, y: 848, s: 84 }
     ],
     // 꺼내기(EJECT): 은색 카세트 문이 앞으로 열리고 두께 있는 테이프가 올라온다 (PC 스킨 1 과 같은 화면 코드)
-    door: { box: [22, 725, 576, 285], tape: [56, 57, 479, 202], rise: 150, thick: 30 },
+    door: { box: [22, 725, 576, 285], tape: [54, 57, 468, 202], rise: 150, thick: 30 },
     // 라디오: 카세트 자리에 방송 목록 (유튜브 줄은 표시창 아래에 늘 있다)
     screen: { box: [26, 720, 574, 356], modes: ['radio'], radioUp: 108 },
     yt: {

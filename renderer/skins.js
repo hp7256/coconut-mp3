@@ -75,7 +75,7 @@ window.SKINS = {
         },
         spectrum: { box: [447, 452, 110, 30], bars: 9, barW: 10, gap: 2, small: true },
         // 꺼내기(EJECT): DECK A 자리에 휴대폰과 같은 은색 카세트 문이 나타나 열리고 테이프가 올라온다 (그림은 tools/make-door-pc.py)
-        door: { box: [418, 529, 388, 185], tape: [37, 37, 323, 131], rise: 106 },
+        door: { box: [418, 529, 388, 185], tape: [37, 37, 315, 131], rise: 106 },
         reels: [
             // 릴 중심은 스킨 그림의 톱니 6개로 잰 자리 (550.3, 637.0) · (686.2, 636.9)
             { img: 'reel.png', x: 532.3, y: 619.0, s: 36 },
