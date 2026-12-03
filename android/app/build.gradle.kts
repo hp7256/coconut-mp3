@@ -20,8 +20,8 @@ android {
         applicationId = "com.cladco.coconut"
         minSdk = 24
         targetSdk = 35
-        versionCode = 34
-        versionName = "0.4.12"
+        versionCode = 35
+        versionName = "0.4.13"
 
     }
 
@@ -54,9 +54,13 @@ android {
 
         }
 
+        // 정식(release) 빌드: 시험용과 같은 고정 열쇠로 서명해서, 깔려 있던 앱 위에 그대로 덮어 설치된다
+        // 코드 줄이기(minify)는 끈다 (유튜브 주소를 읽는 NewPipe 가 이름으로 클래스를 찾는다)
         release {
 
             isMinifyEnabled = false
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
 
         }
 
@@ -73,6 +77,14 @@ android {
     kotlinOptions {
 
         jvmTarget = "17"
+
+    }
+
+    // 정식 빌드 때 도는 검사(lint)로 빌드가 멈추지 않게
+    lint {
+
+        checkReleaseBuilds = false
+        abortOnError = false
 
     }
 

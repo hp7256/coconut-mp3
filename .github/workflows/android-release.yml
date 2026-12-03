@@ -69,20 +69,20 @@ jobs:
             - name: APK 만들기
               if: steps.ver.outputs.skip == '0'
               working-directory: android
-              run: ./gradlew assembleDebug --no-daemon
+              run: ./gradlew assembleRelease --no-daemon
 
             - name: 릴리스 올리기
               if: steps.ver.outputs.skip == '0'
               env:
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  cp android/app/build/outputs/apk/debug/app-debug.apk cocoNut-MP3.apk
+                  cp android/app/build/outputs/apk/release/app-release.apk cocoNut-MP3.apk
                   TAG="${{ steps.ver.outputs.tag }}"
                   gh release create "$TAG" cocoNut-MP3.apk \
                       --target "$GITHUB_SHA" \
                       --prerelease \
                       --title "cocoNut MP3 안드로이드 ${TAG#android-v}" \
-                      --notes "안드로이드 시험판. 휴대폰에서 cocoNut-MP3.apk 를 눌러 받아 설치하세요. (처음 설치할 때 '출처를 알 수 없는 앱' 설치를 허용해야 합니다)"
+                      --notes "안드로이드 정식(release) 빌드. 휴대폰에서 cocoNut-MP3.apk 를 눌러 받아 설치하세요. (처음 설치할 때 '출처를 알 수 없는 앱' 설치를 허용해야 합니다)"
 
             # 늘 같은 주소로 최신 APK 를 받을 수 있게 'android-latest' 릴리스의 파일을 바꿔 둔다
             #   https://github.com/hp7256/coconut-mp3/releases/download/android-latest/cocoNut-MP3.apk
