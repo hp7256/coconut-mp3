@@ -404,6 +404,9 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
 /* 꺼내기 목록 창: 열린 문이 보이게 데크 오른쪽에, 화면은 어둡게 하지 않는다 */
 .amenu.side{align-items:flex-start;justify-content:flex-start}
 .amenu.side.show{background:transparent}
+/* 옆자리가 없을 때 (휴대폰 세로): 목록 창은 데크 아래에, 데크는 밝게 둔다 */
+.amenu.below{align-items:flex-start}
+.amenu.below.show{background:linear-gradient(transparent 0,transparent var(--deck),rgba(0,0,0,.6) var(--deck))}
 
 /* 꺼내기: 스킨 2 앨범 재킷에서 LP판이 위로 빠져나온다 */
 .lp{position:absolute;display:none;pointer-events:none;z-index:20}

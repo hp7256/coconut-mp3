@@ -607,6 +607,13 @@
         glass.style.width = D.tape[2] + 'px';
         glass.style.height = D.tape[3] + 'px';
         door.style.setProperty('--rise', -D.rise + 'px');
+
+        if (D.thick) {
+
+            tape.style.setProperty('--tz', D.thick + 'px');
+
+        }
+
         ui.door = { bay: bay, hole: hole, door: door };
 
     }
@@ -617,7 +624,7 @@
 
         ui.lp = null;
 
-        if (skin.door || !ui.artbox) {
+        if (skin.door || skin.turntable || !ui.artbox) {
 
             return;
 
@@ -715,6 +722,9 @@
         const door = ui.door;
         const lp = ui.lp;
 
+        // 앱 쪽이 맡는 꺼내기 효과 (휴대폰 세로 LP 스킨의 바늘): { el, open(), close() }
+        const own = !door && !lp && api.ejectFx ? api.ejectFx() : null;
+
         if (door) {
 
             await doorOpen();
@@ -722,6 +732,10 @@
         } else if (lp) {
 
             await lpOpen();
+
+        } else if (own) {
+
+            await own.open();
 
         }
 
@@ -745,6 +759,10 @@
             } else if (lp) {
 
                 setTimeout(() => lpClose().then(() => (ejectBusy = false)), 250);
+
+            } else if (own) {
+
+                setTimeout(() => own.close().then(() => (ejectBusy = false)), 250);
 
             } else {
 
@@ -793,7 +811,7 @@
         add('지금 목록 저장하기...', SAVE_ICO, ' pl-other', () => savePlaylist());
 
         // 열린 카세트 문이 보이게: 목록 창은 데크 오른쪽에, 화면은 어둡게 하지 않는다
-        const fxEl = door ? door.bay : (lp ? ui.artbox : null);
+        const fxEl = door ? door.bay : (lp ? ui.artbox : (own ? own.el : null));
 
         if (fxEl) {
 
@@ -808,6 +826,16 @@
                 m.box.style.marginLeft = Math.round(r.right + 14) + 'px';
                 m.box.style.marginTop = Math.max(12, Math.round(r.top + r.height / 2 - 150)) + 'px';
                 m.box.style.maxHeight = (window.innerHeight - 24 - Math.max(12, Math.round(r.top + r.height / 2 - 150))) + 'px';
+
+            } else if (window.innerHeight - r.bottom >= 220) {
+
+                // 옆자리가 없으면 (휴대폰 세로) 데크 아래쪽에, 데크는 어둡게 하지 않는다
+                const top = Math.round((door ? door.hole.getBoundingClientRect().bottom : r.bottom) + 8);
+
+                wrap.classList.add('below');
+                wrap.style.paddingTop = top + 'px';
+                wrap.style.setProperty('--deck', top + 'px');
+                m.box.style.maxHeight = (window.innerHeight - top - 12) + 'px';
 
             }
 
