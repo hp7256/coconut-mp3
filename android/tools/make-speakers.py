@@ -9,12 +9,19 @@ from PIL import Image
 
 OUT = 'android/web/skins/land/'
 PAD = 4                              # 스피커 그림: 링 바깥으로 조금 더 (가장자리는 흐리게 섞는다)
-HOLES = {'skin1': 12, 'skin2': 12}    # 메울 자리: 링 바깥 그림자 · 빛 번짐까지 넉넉히
+HOLE = 12                            # 메울 자리: 링 바깥으로 (위 · 옆)
+SHADOW = 34                          # 링 아래로 드리운 그림자 길이 (메울 자리는 아래로 이만큼 더 길다)
 
 # 조각을 그려도 되는 세로 범위 (스킨 그림 y): 스킨 2 는 스피커 바로 위(426~431)에, 스킨 1 은 아래(888)에 판 경계선이 있다
 CLIP = {'skin1': (0, 885), 'skin2': (432, 2000)}
 
 # 조각을 그려도 되는 가로 범위 (스킨 그림 x): 스피커 바로 옆의 데크 · 재생목록 · 앨범 그림 테두리는 덮지 않는다
+# 몸체 가장자리 (스킨 그림 x): 스피커가 몸체 끝에 붙어 있어, 그쪽은 가장자리 모서리 그늘을 위아래로 그대로 이어 준다
+EDGE = {
+    'skin1': {'L': 8, 'R': 1607},
+    'skin2': {'L': 27, 'R': 1536}
+}
+
 XCLIP = {
     'skin1': {'L': (0, 436), 'R': (1187, 9999)},
     'skin2': {'L': (0, 403), 'R': (1165, 9999)}
@@ -72,9 +79,10 @@ for name, sides in SPEAKERS.items():
 
     for side, (cx, cy, rx, ry) in sides.items():
 
-        HOLE = HOLES[name]
+        # 메울 자리(타원): 위 · 옆은 HOLE, 아래는 그림자까지 SHADOW 만큼
+        hx, hy, hcy = rx + HOLE + 2, ry + (HOLE + SHADOW) / 2, cy + (SHADOW - HOLE) / 2
 
-        M = HOLE + 40                                                    # 둘레 금속을 넉넉히 함께 읽는다
+        M = SHADOW + 40                                                    # 둘레 금속을 넉넉히 함께 읽는다
         x0, y0 = max(0, int(cx - rx - M)), max(0, int(cy - ry - M))
         x1, y1 = min(W, int(cx + rx + M + 1)), min(H, int(cy + ry + M + 1))
         crop = skin[y0:y1, x0:x1].copy()
@@ -83,14 +91,53 @@ for name, sides in SPEAKERS.items():
         lum = rgb.mean(axis=2)
 
         # 금속판인 곳: 몸체 안이고, 스피커 자리 밖이고, 다른 칸(어두운 테두리 · 나사)이 아닌 곳
-        hole = ellipse(w, h, cx - x0, cy - y0, rx + HOLE, ry + HOLE, 1) > 0.5
+        hole = ellipse(w, h, cx - x0, hcy - y0, hx, hy, 1) > 0.5
         metal = (crop[..., 3] > 250) & ~hole
         ref = np.median(rgb[metal], axis=0)
         metal &= np.abs(cv2.GaussianBlur(rgb, (0, 0), 3) - ref).max(axis=2) < 34
         metal = cv2.erode(metal.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
 
+        # 몸체 가장자리 띠 (가장자리에서 30px 까지 서서히)
+        ex = EDGE[name][side] - x0
+        xs = np.arange(w, dtype=np.float32)
+        ez = np.clip(1 - (np.abs(xs - ex) - 12) / 18, 0, 1)
+        ez = (ez * ez * (3 - 2 * ez))[None, :]
+        body = (crop[..., 3] > 250) & ~hole
+        known = metal | (body & (ez > 0.02))
+
         # 1. 바탕 밝기: 둘레 금속의 색을 매끄럽게 이어 채운다 (어디서도 경계가 지지 않는다)
-        base = membrane(cv2.GaussianBlur(rgb, (0, 0), 4), metal.astype(np.float32))
+        base = membrane(cv2.GaussianBlur(rgb, (0, 0), 4), known.astype(np.float32))
+
+        # 1-1. 몸체 가장자리 쪽은 세로로 잇는다: 스피커 위 · 아래의 같은 세로줄 색을 그대로 이어 모서리 그늘이 끊기지 않게
+        vert = base.copy()
+
+        for x in range(w):
+
+            if ez[0, x] <= 0.02:
+
+                continue
+
+            ys = np.where(hole[:, x])[0]
+
+            if not len(ys):
+
+                continue
+
+            t0, b0 = ys[0], ys[-1]
+            top = rgb[max(0, t0 - 7):max(1, t0 - 2), x][body[max(0, t0 - 7):max(1, t0 - 2), x]]
+            bot = rgb[min(h - 1, b0 + 3):min(h, b0 + 8), x][body[min(h - 1, b0 + 3):min(h, b0 + 8), x]]
+
+            if not len(top) and not len(bot):
+
+                continue
+
+            top = top.mean(axis=0) if len(top) else bot.mean(axis=0)
+            bot = bot.mean(axis=0) if len(bot) else top
+            k = ((np.arange(t0, b0 + 1) - t0) / max(1, b0 - t0))[:, None]
+            vert[t0:b0 + 1, x] = top * (1 - k) + bot * k
+
+        vert = cv2.GaussianBlur(vert, (0, 0), sigmaX=0.8, sigmaY=3)
+        base = base * (1 - ez[..., None]) + vert * ez[..., None]
 
         # 2. 가로 결: 둘레 금속의 줄무늬(줄마다의 밝기 차이)를 그대로 이어 넣는다
         detail = lum - cv2.GaussianBlur(lum, (0, 0), 4)
@@ -108,10 +155,12 @@ for name, sides in SPEAKERS.items():
 
         # 스피커 (링 바깥 PAD 까지, 가장자리는 흐리게)
         bx0, by0 = int(cx - rx - PAD - 8) - x0, int(cy - ry - PAD - 8) - y0
-        bx1, by1 = int(cx + rx + PAD + 9) - x0, int(cy + ry + PAD + 9) - y0
+        bx1, by1 = int(cx + rx + PAD + 9) - x0, int(cy + ry + SHADOW + 4) - y0
         bx0, by0 = max(0, bx0), max(0, by0)
         spk = crop.copy()
-        spk[..., 3] *= ellipse(w, h, cx - x0, cy - y0, rx + PAD, ry + PAD, 4)
+        # 링은 또렷하게, 아래로 드리운 그림자는 서서히 옅어지게 함께 담는다
+        shade = ellipse(w, h, cx - x0, hcy - y0, rx - 10, hy - 12, 24)            # 옆으로는 번지지 않게 (옆 칸 테두리가 딸려 오지 않도록)
+        spk[..., 3] *= np.maximum(ellipse(w, h, cx - x0, cy - y0, rx + PAD, ry + PAD, 4), shade)
         Image.fromarray(np.clip(spk[by0:by1, bx0:bx1], 0, 255).astype(np.uint8)).save(OUT + '%s-spk%s.webp' % (name, side), 'WEBP', quality=92, method=6)
         print("%s %s spk: [%d, %d, %d, %d]" % (name, side, x0 + bx0, y0 + by0, min(w, bx1) - bx0, min(h, by1) - by0), end='   ')
 
@@ -119,19 +168,25 @@ for name, sides in SPEAKERS.items():
         bg = crop.copy()
         bg[..., :3] = fill
         # 스피커 자리는 다 덮고, 그 바깥은 금속판인 곳에서만 흐리게 섞는다
-        inner = ellipse(w, h, cx - x0, cy - y0, rx + HOLE, ry + HOLE, 2)
-        outer = ellipse(w, h, cx - x0, cy - y0, rx + HOLE + 6, ry + HOLE + 6, 10) * cv2.GaussianBlur(metal.astype(np.float32), (0, 0), 2)
+        inner = ellipse(w, h, cx - x0, hcy - y0, hx, hy, 2)
+        outer = ellipse(w, h, cx - x0, hcy - y0, hx + 6, hy + 6, 10) * cv2.GaussianBlur(metal.astype(np.float32), (0, 0), 2) * (1 - ez)
         al = np.maximum(inner, outer)
 
-        # 판 경계선(위 · 아래)은 덮지 않는다
+        # 판 경계선(위 · 아래)과 옆 칸 테두리는 덮지 않는다. 뚝 끊기지 않게 그 앞 10px 에서 서서히 옅어진다
         top, bottom = CLIP[name]
-        al[:max(0, top - y0)] = 0
-        al[max(0, bottom - y0):] = 0
         left, right = XCLIP[name][side]
-        al[:, :max(0, left - x0)] = 0
-        al[:, max(0, right - x0):] = 0
+        ys = np.arange(h, dtype=np.float32) + y0
+        xs2 = np.arange(w, dtype=np.float32) + x0
+        fy = np.clip(np.minimum(ys - top, bottom - ys) / 10, 0, 1)
+        fx = np.clip(np.minimum(xs2 - left, right - xs2) / 10, 0, 1)
+
+        # 스피커 링이 그 경계에 바짝 붙은 곳은 링 자리만큼은 다 덮는다 (원래 타원 링이 남지 않게)
+        ringm = ellipse(w, h, cx - x0, cy - y0, rx + 3, ry + 3, 2)
+        hardy = ((ys >= top) & (ys < bottom)).astype(np.float32)
+        hardx = ((xs2 >= left) & (xs2 < right)).astype(np.float32)
+        al = np.maximum(al * fy[:, None] * fx[None, :], ringm * hardy[:, None] * hardx[None, :])
         bg[..., 3] = crop[..., 3] * al
-        gx0, gy0 = max(0, int(cx - rx - HOLE - 14) - x0), max(0, int(cy - ry - HOLE - 14) - y0)
-        gx1, gy1 = int(cx + rx + HOLE + 15) - x0, int(cy + ry + HOLE + 15) - y0
+        gx0, gy0 = max(0, int(cx - hx - 14) - x0), max(0, int(hcy - hy - 14) - y0)
+        gx1, gy1 = int(cx + hx + 15) - x0, int(hcy + hy + 15) - y0
         Image.fromarray(np.clip(bg[gy0:gy1, gx0:gx1], 0, 255).astype(np.uint8)).save(OUT + '%s-bg%s.webp' % (name, side), 'WEBP', quality=92, method=6)
         print("bg: [%d, %d, %d, %d]" % (x0 + gx0, y0 + gy0, min(w, gx1) - gx0, min(h, gy1) - gy0))
