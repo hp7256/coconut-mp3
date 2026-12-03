@@ -166,7 +166,7 @@ a:hover{color:#ffd28a}
     box-shadow:0 0 0 2px rgba(255,170,40,.9),0 0 10px 4px rgba(255,150,30,.75),0 0 22px 8px rgba(255,140,20,.35)}
 .jackicon{position:absolute;pointer-events:none;border-radius:6px;background:radial-gradient(ellipse at center,rgba(255,170,40,.55) 0,rgba(255,150,30,0) 70%);mix-blend-mode:screen}
 .hs.key:focus-visible{outline:none}
-.artbox{position:absolute;padding:0;border:none;background:transparent;cursor:pointer;overflow:hidden;border-radius:12px}
+.artbox{position:absolute;z-index:21;padding:0;border:none;background:transparent;cursor:pointer;overflow:hidden;border-radius:12px}
 .artbox:hover{box-shadow:0 0 0 2px rgba(255,181,71,.55)}
 .artdef{position:absolute;left:0;top:0;object-fit:cover;pointer-events:none}
 .cover{position:absolute;left:0;top:0;object-fit:cover;object-position:center;pointer-events:none}
@@ -354,7 +354,16 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
 .cdoor .cedge{position:absolute;left:2px;right:2px;top:0;height:16px;border-radius:12px 12px 6px 6px/8px 8px 4px 4px;transform-origin:50% 0;transform:rotateX(-90deg);
   background:linear-gradient(180deg,#3a3a3a 0%,#8a8a8a 14%,#c9c9c9 42%,#8f8f8f 78%,#4a4a4a 100%),#888;
   box-shadow:inset 0 2px 1px rgba(0,0,0,.55),inset 0 -2px 2px rgba(0,0,0,.35)}
-.cdoor .ctape{position:absolute;transform:translateZ(-7px);background:0 0/100% 100%;border-radius:7px}
+.cdoor .ctape{position:absolute;transform:translateZ(-7px);transform-origin:50% 100%;transform-style:preserve-3d}
+/* 테이프 앞면 + 윗면 두께 (문이 젖혀지고 테이프가 올라오면 윗면이 보인다) */
+.cdoor .tface{position:absolute;inset:0;background:0 0/100% 100%;border-radius:7px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 3px rgba(0,0,0,.6),0 6px 10px rgba(0,0,0,.75)}
+.cdoor .ttop{position:absolute;left:3px;right:3px;top:0;height:24px;transform-origin:50% 0;transform:rotateX(-90deg);border-radius:6px 6px 3px 3px;
+  background:linear-gradient(180deg,#5a5a5a 0%,#2b2b2b 18%,#1c1c1c 55%,#0d0d0d 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 8px 0 6px -5px rgba(255,255,255,.12),inset -8px 0 6px -5px rgba(0,0,0,.6)}
+.cdoor .ttop::before,.cdoor .ttop::after{content:"";position:absolute;top:7px;width:22px;height:9px;border-radius:3px;background:#050505;box-shadow:inset 0 1px 2px #000}
+.cdoor .ttop::before{left:24%}
+.cdoor .ttop::after{right:24%}
 .cdoor .cframe{position:absolute;inset:0;background:0 0/100% 100%;border-radius:12px}
 .cdoor.opening{animation:cdoorOpen 3s linear forwards}
 .cdoor.opening .ctape{animation:ctapeOut 3s linear forwards}
@@ -373,11 +382,31 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
   100%{transform:perspective(2200px) rotateX(0)}}
 @keyframes ctapeOut{
   0%,15%{transform:translateY(0) translateZ(-7px);animation-timing-function:cubic-bezier(.35,0,.25,1)}
-  92%{transform:translateY(calc(var(--rise) * 1.04)) translateZ(-7px);animation-timing-function:ease-in-out}
-  100%{transform:translateY(var(--rise)) translateZ(-7px)}}
+  92%{transform:translateY(calc(var(--rise) * 1.04)) translateZ(-7px) rotateX(-14deg);animation-timing-function:ease-in-out}
+  100%{transform:translateY(var(--rise)) translateZ(-7px) rotateX(-12deg)}}
 @keyframes ctapeIn{
-  0%{transform:translateY(var(--rise)) translateZ(-7px);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+  0%{transform:translateY(var(--rise)) translateZ(-7px) rotateX(-12deg);animation-timing-function:cubic-bezier(.4,0,.6,1)}
   70%,100%{transform:translateY(0) translateZ(-7px)}}
 /* 꺼내기 목록 창: 열린 문이 보이게 데크 오른쪽에, 화면은 어둡게 하지 않는다 */
 .amenu.side{align-items:flex-start;justify-content:flex-start}
 .amenu.side.show{background:transparent}
+
+/* 꺼내기: 스킨 2 앨범 재킷에서 LP판이 위로 빠져나온다 */
+.lp{position:absolute;display:none;pointer-events:none;z-index:20}
+.lp.show{display:block}
+.lp-disc{position:absolute;inset:0;border-radius:50%;
+  background:
+    conic-gradient(from 20deg,rgba(255,255,255,0) 0deg,rgba(255,255,255,.16) 30deg,rgba(255,255,255,0) 70deg,rgba(255,255,255,0) 180deg,rgba(255,255,255,.12) 215deg,rgba(255,255,255,0) 250deg),
+    repeating-radial-gradient(circle at 50% 50%,#101010 0 1.2px,#1b1b1b 1.2px 2.4px),
+    #111;
+  box-shadow:0 0 0 2px #050505,inset 0 0 0 6px #0a0a0a,0 10px 22px rgba(0,0,0,.7)}
+.lp-label{position:absolute;left:33%;top:33%;width:34%;height:34%;border-radius:50%;background:#c58a2a center/cover;box-shadow:0 0 0 3px #222,inset 0 0 8px rgba(0,0,0,.5)}
+.lp-hole{position:absolute;left:48.6%;top:48.6%;width:2.8%;height:2.8%;border-radius:50%;background:#000;box-shadow:0 0 0 1px #888}
+.lp.opening{animation:lpOut 1.6s cubic-bezier(.3,0,.2,1) forwards}
+.lp.opening .lp-disc{animation:lpSpin 1.6s cubic-bezier(.3,0,.2,1) forwards}
+.lp.closing{animation:lpIn 1.3s cubic-bezier(.5,0,.6,1) forwards}
+.lp.closing .lp-disc{animation:lpSpinBack 1.3s cubic-bezier(.5,0,.6,1) forwards}
+@keyframes lpOut{0%{transform:translateY(0)}10%{transform:translateY(-6px)}100%{transform:translateY(var(--rise))}}
+@keyframes lpIn{0%{transform:translateY(var(--rise))}92%{transform:translateY(3px)}100%{transform:translateY(0)}}
+@keyframes lpSpin{0%{transform:rotate(0)}100%{transform:rotate(70deg)}}
+@keyframes lpSpinBack{0%{transform:rotate(70deg)}100%{transform:rotate(0)}}

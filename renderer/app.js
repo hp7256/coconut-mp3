@@ -589,7 +589,7 @@
         const door = mk('div', 'cdoor', [0, UP, D.box[2], D.box[3]], bay);
 
         hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
-        door.innerHTML = '<div class="cedge"></div><div class="ctape"></div><div class="cframe"></div>';
+        door.innerHTML = '<div class="cedge"></div><div class="ctape"><div class="ttop"></div><div class="tface"></div></div><div class="cframe"></div>';
 
         const tape = door.querySelector('.ctape');
 
@@ -597,10 +597,62 @@
         tape.style.top = D.tape[1] + 'px';
         tape.style.width = D.tape[2] + 'px';
         tape.style.height = D.tape[3] + 'px';
-        tape.style.backgroundImage = 'url(' + skin.dir + 'door-tape.png)';
+        tape.querySelector('.tface').style.backgroundImage = 'url(' + skin.dir + 'door-tape.png)';
         door.querySelector('.cframe').style.backgroundImage = 'url(' + skin.dir + 'door-frame.png)';
         door.style.setProperty('--rise', -D.rise + 'px');
         ui.door = { bay: bay, hole: hole, door: door };
+
+    }
+
+
+    // 스킨 2: 앨범 재킷 뒤에 LP판을 숨겨 두고, 꺼내기를 누르면 재킷 위로 빠져나온다
+    function buildLp() {
+
+        ui.lp = null;
+
+        if (skin.door || !ui.artbox) {
+
+            return;
+
+        }
+
+        const A = skin.art;
+        const d = Math.round(Math.min(A[2], A[3]) * 0.94);
+        const lp = mk('div', 'lp', [A[0] + Math.round((A[2] - d) / 2), A[1] + Math.round((A[3] - d) / 2), d, d]);
+
+        lp.innerHTML = '<div class="lp-disc"><div class="lp-label"></div><div class="lp-hole"></div></div>';
+        lp.style.setProperty('--rise', -Math.round(A[3] * 0.62) + 'px');
+        stage.insertBefore(lp, ui.artbox);
+        ui.lp = lp;
+
+    }
+
+
+    async function lpOpen() {
+
+        const lp = ui.lp;
+        const label = lp.querySelector('.lp-label');
+        const pic = ui.cover && !ui.cover.classList.contains('hidden') && ui.cover.src ? ui.cover.src : (skin.artImg ? skin.dir + skin.artImg : '');
+
+        label.style.backgroundImage = pic ? 'url("' + pic + '")' : '';
+        lp.classList.remove('closing');
+        lp.classList.add('show');
+        await wait(30);
+        lp.classList.add('opening');
+        await wait(1600);
+
+    }
+
+
+    async function lpClose() {
+
+        const lp = ui.lp;
+
+        lp.classList.remove('opening');
+        void lp.offsetWidth;
+        lp.classList.add('closing');
+        await wait(1300);
+        lp.classList.remove('show', 'closing');
 
     }
 
@@ -646,10 +698,15 @@
         ejectBusy = true;
 
         const door = ui.door;
+        const lp = ui.lp;
 
         if (door) {
 
             await doorOpen();
+
+        } else if (lp) {
+
+            await lpOpen();
 
         }
 
@@ -669,6 +726,10 @@
             if (door) {
 
                 setTimeout(() => doorClose().then(() => (ejectBusy = false)), 250);
+
+            } else if (lp) {
+
+                setTimeout(() => lpClose().then(() => (ejectBusy = false)), 250);
 
             } else {
 
@@ -717,9 +778,11 @@
         add('지금 목록 저장하기...', SAVE_ICO, ' pl-other', () => savePlaylist());
 
         // 열린 카세트 문이 보이게: 목록 창은 데크 오른쪽에, 화면은 어둡게 하지 않는다
-        if (door) {
+        const fxEl = door ? door.bay : (lp ? ui.artbox : null);
 
-            const r = door.bay.getBoundingClientRect();
+        if (fxEl) {
+
+            const r = fxEl.getBoundingClientRect();
             const wrap = m.box.parentElement;
             const bw = Math.min(420, window.innerWidth - r.right - 24);
 
@@ -3349,6 +3412,8 @@
 
             const box = mk('button', 'artbox', skin.art);
 
+            ui.artbox = box;
+
             box.type = 'button';
             box.title = '더블클릭: 앨범 사진 바꾸기 · 오른쪽 버튼: 원래 사진으로';
             box.setAttribute('aria-label', '앨범 사진 바꾸기');
@@ -3997,6 +4062,7 @@
         // 테이프 릴
         ui.reels = (skin.reels || []).map((r) => img(r.img, [r.x, r.y, r.s, r.s], 'spin'));
         buildDoor();
+        buildLp();
 
         // 재생목록
         const PL = skin.playlist;
