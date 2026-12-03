@@ -582,22 +582,25 @@
 
         }
 
-        const UP = D.rise + 24;          // 테이프가 올라올 자리
-        const DOWN = 30;                 // 문이 내려올 자리
+        const UP = D.rise + 40;          // 테이프가 올라올 자리
+        const DOWN = 40;                 // 문이 내려올 자리
         const bay = mk('div', 'cbay', [D.box[0], D.box[1] - UP, D.box[2], D.box[3] + UP + DOWN]);
         const hole = mk('div', 'cdoor-hole', [0, UP, D.box[2], D.box[3]], bay);
+
+        // 테이프는 데크 안에 서 있고 (문과 따로), 문만 앞으로 젖혀진다 → 유리 너머로 테이프가 보인다
+        const tape = mk('div', 'ctape', [D.tape[0], UP + D.tape[1], D.tape[2], D.tape[3]], bay);
         const door = mk('div', 'cdoor', [0, UP, D.box[2], D.box[3]], bay);
+
+        if (D.clip) {
+
+            bay.style.overflow = 'hidden';          // 옆 칸으로 삐져나오면 안 되는 스킨 (휴대폰 세로)
+
+        }
 
         hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
         hole.innerHTML = '<div class="hwall l"></div><div class="hwall r"></div><div class="hshade"></div>';
-        door.innerHTML = '<div class="carm l"></div><div class="carm r"></div><div class="cedge"></div><div class="ctape"><div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div><div class="tshade"></div></div><div class="cframe"></div><div class="cglass"></div>';
-
-        const tape = door.querySelector('.ctape');
-
-        tape.style.left = D.tape[0] + 'px';
-        tape.style.top = D.tape[1] + 'px';
-        tape.style.width = D.tape[2] + 'px';
-        tape.style.height = D.tape[3] + 'px';
+        tape.innerHTML = '<div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div>';
+        door.innerHTML = '<div class="carm l"></div><div class="carm r"></div><div class="cedge"></div><div class="cframe"></div><div class="cglass"></div>';
         tape.querySelector('.tface').style.backgroundImage = 'url(' + skin.dir + 'door-tape.png)';
         door.querySelector('.cframe').style.backgroundImage = 'url(' + skin.dir + 'door-frame.png)';
 
@@ -607,7 +610,7 @@
         glass.style.top = D.tape[1] + 'px';
         glass.style.width = D.tape[2] + 'px';
         glass.style.height = D.tape[3] + 'px';
-        door.style.setProperty('--rise', -D.rise + 'px');
+        tape.style.setProperty('--rise', -D.rise + 'px');
 
         if (D.thick) {
 
@@ -615,7 +618,7 @@
 
         }
 
-        ui.door = { bay: bay, hole: hole, door: door };
+        ui.door = { bay: bay, hole: hole, door: door, tape: tape };
 
         // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
         for (const f of ['door-back.png', 'door-frame.png', 'door-tape.png']) {
@@ -684,13 +687,16 @@
         const d = ui.door;
 
         d.door.classList.remove('closing');
+        d.tape.classList.remove('closing');
         d.hole.classList.add('show');
+        d.tape.classList.add('show');
         d.door.classList.add('show');
         // 스킨 그림의 닫힌 문과 같은 그림이 그 자리에 겹쳐진 뒤 열린다 (바뀌는 티가 나지 않는다)
         await wait(60);
         ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
         d.hole.classList.add('open');
         d.door.classList.add('opening');
+        d.tape.classList.add('opening');
         await wait(3000);
 
     }
@@ -701,13 +707,16 @@
         const d = ui.door;
 
         d.door.classList.remove('opening');
+        d.tape.classList.remove('opening');
         void d.door.offsetWidth;
         d.door.classList.add('closing');
+        d.tape.classList.add('closing');
         setTimeout(() => d.hole.classList.remove('open'), 1300);
         await wait(2650);
         ui.reels.forEach((r) => (r.style.visibility = ''));
         d.hole.classList.remove('show');
         d.door.classList.remove('show', 'closing');
+        d.tape.classList.remove('show', 'closing');
 
     }
 
