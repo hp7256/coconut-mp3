@@ -461,6 +461,8 @@
     let pendingPl = null;               // 꺼내기 창에서 고른 재생목록 (불러오기가 바로 쓴다)
 
     const DOOR = [22, 725, 576, 270];   // 세로 스킨 1 그림의 카세트 데크 칸 (문 + 이름판)
+    const BAY_UP = 200;                 // 데크 칸 위 · 아래 여유
+    const BAY_DOWN = 60;
     const ARM = { img: 'arm.webp', box: [265, 65, 166.5, 188], pivot: '162.5px -6px', rest: -18 };   // 턴테이블 안 바늘 팔 (반 크기 좌표)
 
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -502,13 +504,24 @@
             hole.className = 'cdoor-hole';
             door.className = 'cdoor';
 
+            // 데크 칸: 문이 젖혀지며 넓어 보여도 칸 밖(VU 미터 쪽)으로 삐져나오지 않게 좌우를 잘라 준다
+            // (위쪽은 테이프가 올라올 자리, 아래쪽은 문이 내려올 자리만큼 넉넉히)
+            const bay = document.createElement('div');
+
+            bay.className = 'cbay';
+            bay.style.left = DOOR[0] + 'px';
+            bay.style.top = (DOOR[1] - BAY_UP) + 'px';
+            bay.style.width = DOOR[2] + 'px';
+            bay.style.height = (DOOR[3] + BAY_UP + BAY_DOWN) + 'px';
+            layer.appendChild(bay);
+
             for (const e of [hole, door]) {
 
-                e.style.left = DOOR[0] + 'px';
-                e.style.top = DOOR[1] + 'px';
+                e.style.left = '0px';
+                e.style.top = BAY_UP + 'px';
                 e.style.width = DOOR[2] + 'px';
                 e.style.height = DOOR[3] + 'px';
-                layer.appendChild(e);
+                bay.appendChild(e);
 
             }
 
