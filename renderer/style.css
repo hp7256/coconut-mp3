@@ -413,29 +413,15 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
   70%,100%{transform:perspective(var(--persp,1300px)) translateY(0) rotateX(0)}}
 @keyframes cglassOn{0%{opacity:0}100%{opacity:1}}
 @keyframes cglassOff{0%{opacity:1}100%{opacity:0}}
-/* 그림으로 된 문 (스킨 1, door.art): 칸 그림 위에서 펴 놓은 문틀 그림이 아래 경첩을 축으로 앞으로 눕는다.
-   칸 · 문은 늘 그려 두고 (그림이 바뀌지 않아 깜빡임이 없다) 꺼내기 때 문만 돌린다.
-   원근(--persp)은 반쯤 열렸을 때 참고 그림과 똑같이 겹치게 계산한 값, --ang 은 다 열린 각도 */
+/* 그림으로 된 문 (스킨 1, door.art): 칸 그림 위에 테이프가 서 있고, 펴 놓은 문틀 그림이 아래 경첩을 축으로 앞으로 눕는다.
+   칸 · 테이프 · 문은 늘 그려 두고 (그림이 바뀌지 않아 깜빡임이 없다) 꺼내기 때 app.js 의 doorArtPose 가 움직인다 */
 .cbay.art .cdoor-hole{display:block;border-radius:0;overflow:visible;box-shadow:none}
+.cbay.art .ccas{background:0 0/100% 100%}
 .cbay.art .cdoor{display:block;transform-origin:50% 100%;border-radius:0}
 .cbay.art .cdoor .cframe{border-radius:0;box-shadow:none}
 .cbay.art .cdoor .cedge{left:0;right:0;top:calc(var(--edge) * -1);height:var(--edge);border-radius:0;box-shadow:none;
   background:0 0/100% 100%;transform-origin:50% 100%;transform:rotateX(90deg)}
 .cbay.art .cdoor .cglass{inset:0;border-radius:0;background:0 0/100% 100%;opacity:1;animation:none}
-.cbay.art .cdoor.opening{animation:cdoorArtOpen 3s linear forwards}
-.cbay.art .cdoor.closing{animation:cdoorArtClose 2.6s linear forwards}
-@keyframes cdoorArtOpen{
-  0%{transform:perspective(var(--persp)) rotateX(0);animation-timing-function:ease-out}
-  6%{transform:perspective(var(--persp)) rotateX(-5deg);animation-timing-function:ease-in-out}
-  12%{transform:perspective(var(--persp)) rotateX(-2.5deg);animation-timing-function:cubic-bezier(.4,0,.3,1)}
-  84%{transform:perspective(var(--persp)) rotateX(calc(var(--ang) * -1.02));animation-timing-function:ease-in-out}
-  93%{transform:perspective(var(--persp)) rotateX(calc(var(--ang) * -.985));animation-timing-function:ease-in-out}
-  100%{transform:perspective(var(--persp)) rotateX(calc(var(--ang) * -1))}}
-@keyframes cdoorArtClose{
-  0%{transform:perspective(var(--persp)) rotateX(calc(var(--ang) * -1));animation-timing-function:cubic-bezier(.45,0,.7,.55)}
-  88%{transform:perspective(var(--persp)) rotateX(1.2deg);animation-timing-function:ease-out}
-  94%{transform:perspective(var(--persp)) rotateX(-.8deg)}
-  100%{transform:perspective(var(--persp)) rotateX(0)}}
 /* 꺼내기 목록 창: 열린 문이 보이게 데크 오른쪽에, 화면은 어둡게 하지 않는다 */
 .amenu.side{align-items:flex-start;justify-content:flex-start}
 .amenu.side.show{background:transparent}
