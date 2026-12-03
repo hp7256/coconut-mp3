@@ -513,7 +513,7 @@
             }
 
             // 테이프는 문에 실려 같이 젖혀지고, 젖혀지는 동안 위로 밀려 나온다
-            door.innerHTML = '<div class="ctape"></div><div class="cframe"></div><div class="cglass"></div>';
+            door.innerHTML = '<div class="cedge"></div><div class="ctape"></div><div class="cframe"></div><div class="cglass"></div>';
 
         }
 

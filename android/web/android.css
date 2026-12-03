@@ -112,9 +112,13 @@ body.portrait .helpbox.phone th{white-space:normal;word-break:keep-all;width:92p
 .cdoor-hole,.cdoor{position:absolute;display:none;pointer-events:none}
 .cdoor-hole.show,.cdoor.show{display:block}
 .cdoor-hole{background:url(skins/p2/back.webp) 0 0/100% 100%;border-radius:6px;box-shadow:inset 0 14px 30px rgba(0,0,0,.9)}
-.cdoor{transform-origin:50% 97%;transform:perspective(2000px) rotateX(0)}
-.cdoor .ctape{position:absolute;left:56px;top:57px;width:479px;height:202px;background:url(skins/p2/tape.webp) 0 0/100% 100%;border-radius:8px}
-.cdoor .cframe{position:absolute;inset:0;background:url(skins/p2/frame.webp) 0 0/100% 100%}
+.cdoor{transform-origin:50% 97%;transform:perspective(2000px) rotateX(0);transform-style:preserve-3d;border-radius:22px}
+/* 문 윗면 두께: 문이 앞으로 젖혀지면 보이는 금속 윗면 (양 끝 둥글게) */
+.cdoor .cedge{position:absolute;left:2px;right:2px;top:0;height:28px;border-radius:22px 22px 10px 10px/14px 14px 6px 6px;transform-origin:50% 0;transform:rotateX(-90deg);
+  background:linear-gradient(180deg,#5b5b5b 0%,#bdbdbd 12%,#ededed 40%,#c2c2c2 75%,#8a8a8a 100%),#bbb;
+  box-shadow:inset 0 2px 1px rgba(0,0,0,.55),inset 0 -2px 2px rgba(0,0,0,.35),inset 6px 0 6px -4px rgba(0,0,0,.4),inset -6px 0 6px -4px rgba(0,0,0,.4)}
+.cdoor .ctape{position:absolute;left:56px;top:57px;width:479px;height:202px;transform:translateZ(-11px);background:url(skins/p2/tape.webp) 0 0/100% 100%;border-radius:8px}
+.cdoor .cframe{position:absolute;inset:0;background:url(skins/p2/frame.webp) 0 0/100% 100%;border-radius:22px;box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 0 0 1px rgba(0,0,0,.35)}
 .cdoor .cglass{position:absolute;left:56px;top:57px;width:479px;height:202px;border-radius:10px;
   background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.10) 42%,rgba(255,255,255,0) 55%);opacity:0}
 .cdoor.opening{animation:cdoorOpen 3s linear forwards}
@@ -136,12 +140,12 @@ body.portrait .helpbox.phone th{white-space:normal;word-break:keep-all;width:92p
   100%{transform:perspective(2000px) rotateX(0)}}
 /* 테이프: 문 판을 따라 위로 (문틀 윗단 너머로 라벨이 보일 만큼) */
 @keyframes ctapeOut{
-  0%,15%{transform:translateY(0);animation-timing-function:cubic-bezier(.35,0,.25,1)}
-  92%{transform:translateY(-156px);animation-timing-function:ease-in-out}
-  100%{transform:translateY(-150px)}}
+  0%,15%{transform:translateY(0) translateZ(-11px);animation-timing-function:cubic-bezier(.35,0,.25,1)}
+  92%{transform:translateY(-156px) translateZ(-11px);animation-timing-function:ease-in-out}
+  100%{transform:translateY(-150px) translateZ(-11px)}}
 @keyframes ctapeIn{
-  0%{transform:translateY(-150px);animation-timing-function:cubic-bezier(.4,0,.6,1)}
-  70%,100%{transform:translateY(0)}}
+  0%{transform:translateY(-150px) translateZ(-11px);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+  70%,100%{transform:translateY(0) translateZ(-11px)}}
 @keyframes cglassOn{0%{opacity:0}100%{opacity:1}}
 @keyframes cglassOff{0%{opacity:1}100%{opacity:0}}
 
