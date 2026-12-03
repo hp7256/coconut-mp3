@@ -616,6 +616,13 @@
 
         ui.door = { bay: bay, hole: hole, door: door };
 
+        // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
+        for (const f of ['door-back.png', 'door-frame.png', 'door-tape.png']) {
+
+            new Image().src = skin.dir + f;
+
+        }
+
     }
 
 
