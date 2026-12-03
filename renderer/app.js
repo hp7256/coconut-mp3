@@ -590,7 +590,8 @@
         const door = mk('div', 'cdoor', [0, UP, D.box[2], D.box[3]], bay);
 
         hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
-        door.innerHTML = '<div class="cedge"></div><div class="ctape"><div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div></div><div class="cframe"></div><div class="cglass"></div>';
+        hole.innerHTML = '<div class="hwall l"></div><div class="hwall r"></div><div class="hshade"></div>';
+        door.innerHTML = '<div class="carm l"></div><div class="carm r"></div><div class="cedge"></div><div class="ctape"><div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div><div class="tshade"></div></div><div class="cframe"></div><div class="cglass"></div>';
 
         const tape = door.querySelector('.ctape');
 
@@ -693,6 +694,7 @@
         d.door.classList.add('vis');
         await wait(240);
         ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
+        d.hole.classList.add('open');
         d.door.classList.add('opening');
         await wait(3000);
 
@@ -706,6 +708,7 @@
         d.door.classList.remove('opening');
         void d.door.offsetWidth;
         d.door.classList.add('closing');
+        setTimeout(() => d.hole.classList.remove('open'), 1300);
         await wait(2650);
         ui.reels.forEach((r) => (r.style.visibility = ''));
         d.hole.classList.remove('vis');
