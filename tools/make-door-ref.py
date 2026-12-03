@@ -232,17 +232,18 @@ for y in range(324, CAS_BOTTOM + 2):
 
         back[y, x0:x1] = top[x0:x1] * f
 
-# 칸 테두리 옆 기둥과 그 안쪽 틈: 열린 문 윗모서리에 가려 있던 곳은 위쪽을 이어 내려 만든다
+# 칸 테두리 옆 기둥과 그 안쪽 틈: 문에 가리지 않은 위쪽(180..240줄)을 그대로 이어 내린다
+#   245줄부터는 열린 문 모서리의 반짝임 · 그림자가 테두리에 비쳐 있어 쓰지 않는다 (쓰면 옆 기둥에 얼룩 · 꺾인 자국이 남는다)
 col = ref[180:240].mean(axis=0)
 
-for y in range(324, BAY_BOTTOM):
+for y in range(245, BAY_BOTTOM):
 
-    el = G.DOOR_TL[0] + (G.DOOR_BL[0] - G.DOOR_TL[0]) * (y - G.DOOR_TL[1]) / (G.DOOR_BL[1] - G.DOOR_TL[1])
-    er = G.DOOR_TR[0] + (G.DOOR_BR[0] - G.DOOR_TR[0]) * (y - G.DOOR_TR[1]) / (G.DOOR_BR[1] - G.DOOR_TR[1])
-    xl = max(31, int(min(el, G.DOOR_BL[0])) - 7)
-    xr = min(1130, int(max(er, G.DOOR_BR[0])) + 8)
-    back[y, xl:80] = col[xl:80]
-    back[y, 1083:xr] = col[1083:xr]
+    back[y, 28:62] = col[28:62]
+    back[y, 1083:1132] = col[1083:1132]
+
+    if y >= 324:
+
+        back[y, 62:80] = col[62:80]
 
 # 아래 테두리: 위 테두리를 뒤집어 붙인다 (모서리 둥글기까지)
 flip = ref[::-1]
@@ -400,19 +401,92 @@ from PIL import Image
 skin = np.asarray(Image.open('tools/skin1-nodoor.webp').convert('RGBA')).copy()
 rgb = skin[..., :3].astype(np.float32)
 
-# 원래 DECK A 판을 걷어내고 바탕 금속판으로 메운다 (판과 판 사이의 바탕을 가로로 늘인다: 결이 가로라 티가 나지 않는다)
-plate = rgb[:, 799:804].mean(axis=1)
+# 원래 DECK A 판을 걷어내고 바탕 금속판으로 메운다
+#   판이 있던 네모(바깥 흰 줄 · 그림자까지)의 네 가장자리 바로 밖에 남아 있는 진짜 바탕을 재서, 그 사이를 매끄럽게 잇는다
+#   (예전에는 스피커 테의 어두운 빛깔까지 섞여 왼쪽에 얼룩이 생겼고, 판의 위 · 아래 흰 줄이 남아 있었다)
+src = rgb.copy()
+FX0, FX1, FY0, FY1 = 413, 799, 525, 718          # 메울 곳 [x0, x1) · [y0, y1)
+RING = (188.79, 650.69, 222.11)                  # 왼쪽 스피커 테의 검은 바깥선 (원의 중심 x, y, 반지름)
+RING_W = 7.3                                     # 바깥선 밖으로 이어지는 금속 띠의 너비
+SHADOW = 0.30                                    # 테두리 밖 그늘의 세기
+fw, fh = FX1 - FX0, FY1 - FY0
+sy, sx = np.mgrid[FY0:FY1, FX0:FX1].astype(np.float32)
+rho = np.hypot(sx + 0.5 - RING[0], sy + 0.5 - RING[1]) - RING[2]     # 테 바깥선에서 밖으로 잰 거리
+
+
+def smooth(v, s):
+
+    return cv2.GaussianBlur(v.reshape(-1, 1, v.shape[-1]).astype(np.float32), (0, 0), s, borderType=cv2.BORDER_REPLICATE).reshape(v.shape)
+
+
+e_top = smooth(src[524, FX0:FX1], 10)
+e_bot = smooth(src[718:721, FX0:FX1].mean(axis=0), 10)
+r_raw = src[FY0:FY1, 799:804].mean(axis=1)                           # 오른쪽: DECK B 와의 사이에 남은 바탕
+e_right = smooth(r_raw, 5)
+
+# 왼쪽: 스피커 테와 판 사이에 바탕이 2칸 넘게 남아 있는 줄만 재고, 테가 붙어 있는 줄은 위아래에서 이어 준다
+l_raw = np.full((fh, 3), np.nan, np.float32)
+
+for i in range(fh):
+
+    xe = int(np.ceil(RING[0] + np.sqrt(max(0.0, (RING[2] + RING_W + 1.5) ** 2 - (FY0 + i + 0.5 - RING[1]) ** 2))))
+
+    if xe <= FX0 - 3:
+
+        l_raw[i] = src[FY0 + i, max(xe, FX0 - 6):FX0].mean(axis=0)
+
+known = ~np.isnan(l_raw[:, 0])
+rows = np.arange(fh)
+l_fill = np.stack([np.interp(rows, rows[known], l_raw[known, c]) for c in range(3)], axis=1).astype(np.float32)
+e_left = smooth(l_fill, 5)
+
+
+def pinned(e, c0, c1):
+
+    # 가장자리 곡선의 양 끝을 모서리 값에 맞춘다
+    t = np.linspace(0, 1, len(e), dtype=np.float32)[:, None]
+
+    return e + (c0 - e[0]) * (1 - t) + (c1 - e[-1]) * t
+
+
+c00, c10 = (e_top[0] + e_left[0]) / 2, (e_top[-1] + e_right[0]) / 2
+c01, c11 = (e_bot[0] + e_left[-1]) / 2, (e_bot[-1] + e_right[-1]) / 2
+pt, pb = pinned(e_top, c00, c10), pinned(e_bot, c01, c11)
+pl, pr = pinned(e_left, c00, c01), pinned(e_right, c10, c11)
+u = np.linspace(0, 1, fw, dtype=np.float32)[None, :, None]
+v = np.linspace(0, 1, fh, dtype=np.float32)[:, None, None]
+fill = ((1 - v) * pt[None] + v * pb[None] + (1 - u) * pl[:, None] + u * pr[:, None]
+        - ((1 - u) * (1 - v) * c00 + u * (1 - v) * c10 + (1 - u) * v * c01 + u * v * c11))
+
+# 금속 결 (가로 줄무늬): 양 끝은 바로 옆 진짜 바탕의 결을 잇고, 가운데는 비슷한 세기의 결을 만들어 넣는다
 rng = np.random.default_rng(7)
+h_right = (r_raw - e_right).mean(axis=1)
+h_left = np.where(known, (l_fill - e_left).mean(axis=1), 0)
+grain = cv2.GaussianBlur(rng.normal(0, 1, (fh, fw + 200)).astype(np.float32), (0, 0), sigmaX=22, sigmaY=0.45)[:, 100:-100]
+grain *= h_right.std() / grain.std()
+wl = np.exp(-(np.arange(fw) + 0.5) / 16.0)[None, :] * known[:, None]
+wr = np.exp(-(fw - np.arange(fw) - 0.5) / 16.0)[None, :]
+tex = grain * (1 - wl - wr) + h_left[:, None] * wl + h_right[:, None] * wr
+fill += (tex + rng.normal(0, 0.8, (fh, fw)))[..., None]
 
-for y in range(528, 714):
+# 스피커 테의 금속 띠: 판에 가려 있던 가장 불룩한 곳을 원을 따라 마저 그린다
+band = np.zeros((fh, 3), np.float32)
 
-    n = cv2.GaussianBlur(rng.normal(0, 2.2, (1, 389)).astype(np.float32), (0, 0), 9)[0]
-    rgb[y, 415:804] = plate[y] + n[:, None]
-    # 왼쪽은 스피커 테 옆의 조금 어두운 바탕에서 서서히 밝아지게
-    t = np.clip((np.arange(415, 441) - 415) / 25.0, 0, 1)
-    t = (t * t * (3 - 2 * t))[:, None]
-    rgb[y, 415:441] = rgb[y, 411:415].mean(axis=0) * (1 - t) + rgb[y, 415:441] * t
+for i in range(fh):
 
+    xo = RING[0] + np.sqrt(max(0.0, RING[2] ** 2 - (FY0 + i + 0.5 - RING[1]) ** 2))      # 그 줄의 검은 바깥선
+    x0, x1 = int(np.ceil(xo + 1.5)), int(min(np.floor(xo + RING_W - 1.0), 416)) + 1
+    band[i] = src[FY0 + i, x0:max(x1, x0 + 2)].mean(axis=0)
+
+band = smooth(band, 0.8)
+cov = np.clip(RING_W - rho + 0.5, 0, 1)[..., None]                    # 띠가 덮는 정도 (가장자리는 부드럽게)
+fill = fill * (1 - cov) + band[:, None] * cov
+rgb[FY0:FY1, FX0:FX1] = fill
+
+# 원래 그림의 띠가 그대로 남아 있는 곳(판이 덮지 않았던 곳)은 원래 그림을 쓴다
+orig = src[FY0:FY1, FX0:FX1]
+keep = (rho < RING_W - 1.2) & (sx <= 416) & (np.abs(orig - band[:, None]).max(axis=2) < 34)
+rgb[FY0:FY1, FX0:FX1][keep] = orig[keep]
 
 def over(dst, src, x, y):
 
@@ -423,6 +497,14 @@ def over(dst, src, x, y):
 
 back1 = half(back2)
 frame1 = half(frame2)
+
+# 테두리가 바탕에 얹힌 느낌: 테두리 바로 밖에 옅은 그늘 (아래쪽이 조금 더 짙다)
+PAD = 12
+sm = np.zeros((G.BAY[3] + PAD * 2, G.BAY[2] + PAD * 2), np.float32)
+sm[PAD:-PAD, PAD:-PAD] = back1[..., 3] / 255.0
+sm = cv2.GaussianBlur(sm, (0, 0), 1.7)
+sm = np.maximum(sm, np.roll(cv2.GaussianBlur(sm, (0, 0), 1.2), 2, axis=0))
+rgb[G.BAY[1] - PAD:G.BAY[1] + G.BAY[3] + PAD, G.BAY[0] - PAD:G.BAY[0] + G.BAY[2] + PAD] *= (1 - SHADOW * sm)[..., None]
 over(rgb, back1, G.BAY[0], G.BAY[1])
 over(rgb, half(tape2), G.BAY[0] + TAPE[0], G.BAY[1] + TAPE[1] - TAPE_UP)
 over(rgb, frame1, G.BAY[0] + G.DOOR[0], G.BAY[1] + G.DOOR[1])

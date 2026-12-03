@@ -9,7 +9,16 @@ from PIL import Image
 
 OUT = 'android/web/skins/land/'
 PAD = 4                              # 스피커 그림: 링 바깥으로 조금 더 (가장자리는 흐리게 섞는다)
-HOLE = 12                            # 메울 자리: 링 바깥 그림자까지 넉넉히
+HOLES = {'skin1': 12, 'skin2': 12}    # 메울 자리: 링 바깥 그림자 · 빛 번짐까지 넉넉히
+
+# 조각을 그려도 되는 세로 범위 (스킨 그림 y): 스킨 2 는 스피커 바로 위(426~431)에, 스킨 1 은 아래(888)에 판 경계선이 있다
+CLIP = {'skin1': (0, 885), 'skin2': (432, 2000)}
+
+# 조각을 그려도 되는 가로 범위 (스킨 그림 x): 스피커 바로 옆의 데크 · 재생목록 · 앨범 그림 테두리는 덮지 않는다
+XCLIP = {
+    'skin1': {'L': (0, 436), 'R': (1187, 9999)},
+    'skin2': {'L': (0, 403), 'R': (1165, 9999)}
+}
 
 # 스킨 그림에서 잰 스피커 링: 중심 x, y, 가로 반지름, 세로 반지름
 SPEAKERS = {
@@ -63,6 +72,8 @@ for name, sides in SPEAKERS.items():
 
     for side, (cx, cy, rx, ry) in sides.items():
 
+        HOLE = HOLES[name]
+
         M = HOLE + 40                                                    # 둘레 금속을 넉넉히 함께 읽는다
         x0, y0 = max(0, int(cx - rx - M)), max(0, int(cy - ry - M))
         x1, y1 = min(W, int(cx + rx + M + 1)), min(H, int(cy + ry + M + 1))
@@ -107,7 +118,19 @@ for name, sides in SPEAKERS.items():
         # 금속판 조각 (메운 자리보다 조금 넓게, 가장자리는 흐리게 둘레와 섞는다)
         bg = crop.copy()
         bg[..., :3] = fill
-        bg[..., 3] = crop[..., 3] * ellipse(w, h, cx - x0, cy - y0, rx + HOLE + 6, ry + HOLE + 6, 10)
+        # 스피커 자리는 다 덮고, 그 바깥은 금속판인 곳에서만 흐리게 섞는다
+        inner = ellipse(w, h, cx - x0, cy - y0, rx + HOLE, ry + HOLE, 2)
+        outer = ellipse(w, h, cx - x0, cy - y0, rx + HOLE + 6, ry + HOLE + 6, 10) * cv2.GaussianBlur(metal.astype(np.float32), (0, 0), 2)
+        al = np.maximum(inner, outer)
+
+        # 판 경계선(위 · 아래)은 덮지 않는다
+        top, bottom = CLIP[name]
+        al[:max(0, top - y0)] = 0
+        al[max(0, bottom - y0):] = 0
+        left, right = XCLIP[name][side]
+        al[:, :max(0, left - x0)] = 0
+        al[:, max(0, right - x0):] = 0
+        bg[..., 3] = crop[..., 3] * al
         gx0, gy0 = max(0, int(cx - rx - HOLE - 14) - x0), max(0, int(cy - ry - HOLE - 14) - y0)
         gx1, gy1 = int(cx + rx + HOLE + 15) - x0, int(cy + ry + HOLE + 15) - y0
         Image.fromarray(np.clip(bg[gy0:gy1, gx0:gx1], 0, 255).astype(np.uint8)).save(OUT + '%s-bg%s.webp' % (name, side), 'WEBP', quality=92, method=6)
