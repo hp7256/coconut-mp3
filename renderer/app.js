@@ -589,7 +589,7 @@
         const door = mk('div', 'cdoor', [0, UP, D.box[2], D.box[3]], bay);
 
         hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
-        door.innerHTML = '<div class="cedge"></div><div class="ctape"><div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div></div><div class="cframe"></div>';
+        door.innerHTML = '<div class="cedge"></div><div class="ctape"><div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div></div><div class="cframe"></div><div class="cglass"></div>';
 
         const tape = door.querySelector('.ctape');
 
@@ -599,6 +599,13 @@
         tape.style.height = D.tape[3] + 'px';
         tape.querySelector('.tface').style.backgroundImage = 'url(' + skin.dir + 'door-tape.png)';
         door.querySelector('.cframe').style.backgroundImage = 'url(' + skin.dir + 'door-frame.png)';
+
+        const glass = door.querySelector('.cglass');
+
+        glass.style.left = D.tape[0] + 'px';
+        glass.style.top = D.tape[1] + 'px';
+        glass.style.width = D.tape[2] + 'px';
+        glass.style.height = D.tape[3] + 'px';
         door.style.setProperty('--rise', -D.rise + 'px');
         ui.door = { bay: bay, hole: hole, door: door };
 
@@ -664,8 +671,13 @@
         d.door.classList.remove('closing');
         d.hole.classList.add('show');
         d.door.classList.add('show');
-        ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
         await wait(30);
+
+        // 은색 문이 DECK A 자리에 살짝 나타난 뒤 열린다
+        d.hole.classList.add('vis');
+        d.door.classList.add('vis');
+        await wait(240);
+        ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
         d.door.classList.add('opening');
         await wait(3000);
 
@@ -680,9 +692,12 @@
         void d.door.offsetWidth;
         d.door.classList.add('closing');
         await wait(2650);
+        ui.reels.forEach((r) => (r.style.visibility = ''));
+        d.hole.classList.remove('vis');
+        d.door.classList.remove('vis');
+        await wait(240);
         d.hole.classList.remove('show');
         d.door.classList.remove('show', 'closing');
-        ui.reels.forEach((r) => (r.style.visibility = ''));
 
     }
 
