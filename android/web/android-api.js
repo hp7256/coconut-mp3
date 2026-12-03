@@ -589,9 +589,10 @@
     //   그림 · 자리 값은 android/tools/make-speakers.py 가 만든다
     // -----------------------------------------------------------
 
+    // [금속판 조각 자리, 스피커 자리] (왼쪽, 오른쪽). down = 스피커를 그림보다 아래로 내리는 px
     const SPEAKERS = {
-        skin1: [[4, 426, 425, 459], [1187, 432, 425, 451]],
-        skin2: [[23, 419, 395, 395], [1151, 420, 387, 395]]
+        skin1: { down: 0, list: [[[0, 416, 439, 479], [8, 430, 417, 451]], [[1177, 422, 441, 471], [1191, 436, 417, 443]]] },
+        skin2: { down: 28, list: [[[13, 409, 415, 415], [27, 423, 387, 387]], [[1141, 410, 407, 415], [1155, 424, 379, 387]]] }     // 스킨 2 는 스피커가 위로 치우쳐 있어 조금 내린다
     };
 
 
@@ -607,12 +608,23 @@
 
         }
 
+        const S = SPEAKERS[m[1]];
         const next = document.createComment('spk');        // 몸체 그림 바로 위 (다른 부품들보다 아래)
-
-        stage.insertBefore(next, body.nextSibling);
         const cones = stage.querySelectorAll('.cone');
 
-        SPEAKERS[m[1]].forEach((b, i) => {
+        const place = (el, b, dy) => {
+
+            el.style.left = b[0] + 'px';
+            el.style.top = (b[1] + dy) + 'px';
+            el.style.width = b[2] + 'px';
+            el.style.height = b[3] + 'px';
+            stage.insertBefore(el, next);
+
+        };
+
+        stage.insertBefore(next, body.nextSibling);
+
+        S.list.forEach((b, i) => {
 
             const side = i ? 'R' : 'L';
             const bg = document.createElement('img');
@@ -624,24 +636,16 @@
             wrap.className = 'spk';
             pic.src = 'skins/land/' + m[1] + '-spk' + side + '.webp';
             wrap.appendChild(pic);
-
-            for (const el of [bg, wrap]) {
-
-                el.style.left = b[0] + 'px';
-                el.style.top = b[1] + 'px';
-                el.style.width = b[2] + 'px';
-                el.style.height = b[3] + 'px';
-                stage.insertBefore(el, next);
-
-            }
+            place(bg, b[0], 0);
+            place(wrap, b[1], S.down);
 
             // 울리는 콘(가운데)도 스피커와 함께 원래 모양으로
             const cone = cones[i];
 
             if (cone) {
 
-                cone.style.left = (parseFloat(cone.style.left) - b[0]) + 'px';
-                cone.style.top = (parseFloat(cone.style.top) - b[1]) + 'px';
+                cone.style.left = (parseFloat(cone.style.left) - b[1][0]) + 'px';
+                cone.style.top = (parseFloat(cone.style.top) - b[1][1]) + 'px';
                 wrap.appendChild(cone);
 
             }
