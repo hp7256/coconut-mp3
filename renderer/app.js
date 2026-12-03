@@ -589,7 +589,7 @@
         const door = mk('div', 'cdoor', [0, UP, D.box[2], D.box[3]], bay);
 
         hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
-        door.innerHTML = '<div class="cedge"></div><div class="ctape"><div class="ttop"></div><div class="tface"></div></div><div class="cframe"></div>';
+        door.innerHTML = '<div class="cedge"></div><div class="ctape"><div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div></div><div class="cframe"></div>';
 
         const tape = door.querySelector('.ctape');
 

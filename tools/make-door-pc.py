@@ -29,23 +29,13 @@ a = door.getchannel('A')
 door.putalpha(Image.composite(a, hole, hole))
 door.save(OUT + 'door-frame.png')
 
-# 빈 칸: 문 그림의 테이프 자리를 거의 검게 + 안쪽 그림자
+# 빈 칸: 휴대폰 카세트 데크의 속 그림(위쪽 기계 장치)을 PC 칸 크기에 맞춰 깐다
 back = im.crop((DOOR[0], DOOR[1], DOOR[0] + DOOR[2], DOOR[1] + DOOR[3])).convert('RGB')
-dark = Image.new('RGB', back.size, (12, 12, 12))
-d = ImageDraw.Draw(dark)
-
-for i in range(4):
-
-    y = ty + 20 + i * 18
-    d.line((tx + 16, y, tx + TAPE[2] - 16, y), fill=(22, 22, 22), width=1)
-
-for cx in (tx + 92, tx + 212):
-
-    d.ellipse((cx - 9, ty + 48 - 9, cx + 9, ty + 48 + 9), outline=(48, 48, 48), width=2)
-
+mech = Image.open('tools/deck-back-android.webp').convert('RGB')
+mech = mech.resize((DOOR[2], round(mech.height * DOOR[2] / mech.width)), Image.LANCZOS).crop((0, 0, DOOR[2], DOOR[3]))
 inner = Image.new('L', back.size, 0)
-ImageDraw.Draw(inner).rounded_rectangle((tx - 14, ty - 6, tx + TAPE[2] + 13, ty + TAPE[3] + 10), 10, fill=255)
-inner = inner.filter(ImageFilter.GaussianBlur(2))
-back = Image.composite(dark, back, inner)
+ImageDraw.Draw(inner).rounded_rectangle((6, 6, DOOR[2] - 7, DOOR[3] - 7), 10, fill=255)
+inner = inner.filter(ImageFilter.GaussianBlur(1.5))
+back = Image.composite(mech, back, inner)
 back.save(OUT + 'door-back.png')
 print('ok', door.size, tape.size)
