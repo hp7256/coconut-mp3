@@ -394,130 +394,453 @@
     // -----------------------------------------------------------
 
     // 작은 창: 이름 묻기 (확인 → 이름, 취소 → null)
-    function askName(text, def, okLabel) {
+    // -----------------------------------------------------------
+    // 금속판 작은 창 (휴대폰 메뉴와 같은 그림): 이름 묻기 · 재생목록 고르기
+    // -----------------------------------------------------------
+
+    function metalBox(title, onClose) {
+
+        const wrap = document.createElement('div');
+        const box = document.createElement('div');
+        const head = document.createElement('div');
+
+        wrap.className = 'amenu';
+        box.className = 'amenu-box';
+        head.className = 'amenu-head';
+        head.innerHTML = '<span class="amenu-logo">' + title + '</span><button type="button" class="amenu-x" aria-label="닫기">✕</button>';
+        box.appendChild(head);
+        wrap.appendChild(box);
+
+        let closed = false;
+
+        const close = (chosen) => {
+
+            if (closed) {
+
+                return;
+
+            }
+
+            closed = true;
+            document.removeEventListener('keydown', onKey, true);
+            wrap.classList.remove('show');
+            setTimeout(() => wrap.remove(), 160);
+
+            if (!chosen && onClose) {
+
+                onClose();
+
+            }
+
+        };
+
+        const onKey = (e) => {
+
+            if (e.key === 'Escape') {
+
+                e.preventDefault();
+                e.stopPropagation();
+                close(false);
+
+            }
+
+        };
+
+        head.querySelector('.amenu-x').addEventListener('click', () => close(false));
+
+        wrap.addEventListener('click', (e) => {
+
+            if (e.target === wrap) {
+
+                close(false);
+
+            }
+
+        });
+
+        document.addEventListener('keydown', onKey, true);
+        document.body.appendChild(wrap);
+        requestAnimationFrame(() => wrap.classList.add('show'));
+
+        return { box: box, close: close };
+
+    }
+
+
+    // 이름 묻기 → 적은 이름, 취소하면 null
+    function askName(title, def, okLabel) {
 
         return new Promise((resolve) => {
 
-            const back = document.createElement('div');
+            const m = metalBox(title, () => resolve(null));
+            const inp = document.createElement('input');
+            const row = document.createElement('div');
 
-            back.className = 'pk-back';
-            back.innerHTML = '<div class="pk-askwin"><div class="pk-asktext"></div><input class="pk-name" type="text">'
-                + '<div class="pk-btns"><span class="pk-gap"></span>'
-                + '<button type="button" class="pk-btn" data-a="cancel">취소</button>'
-                + '<button type="button" class="pk-btn pk-ok" data-a="ok"></button></div></div>';
-            back.querySelector('.pk-asktext').textContent = text;
-            back.querySelector('.pk-ok').textContent = okLabel;
+            inp.type = 'text';
+            inp.className = 'amenu-input';
+            inp.value = def;
+            inp.maxLength = 80;
+            inp.spellcheck = false;
+            row.className = 'amenu-btns';
+            row.innerHTML = '<button type="button" class="amenu-item amenu-cancel">취소</button>'
+                + '<button type="button" class="amenu-item on amenu-ok"></button>';
+            row.querySelector('.amenu-ok').textContent = okLabel;
+            m.box.appendChild(inp);
+            m.box.appendChild(row);
 
-            const input = back.querySelector('.pk-name');
+            const ok = () => {
 
-            input.value = def;
-            document.body.appendChild(back);
-            input.focus();
-            input.select();
-
-            const done = (ok) => {
-
-                back.remove();
-                resolve(ok ? input.value.trim() || def : null);
+                m.close(true);
+                resolve(inp.value.trim() || def);
 
             };
 
-            input.addEventListener('keydown', (e) => {
+            row.querySelector('.amenu-ok').addEventListener('click', ok);
+            row.querySelector('.amenu-cancel').addEventListener('click', () => m.close(false));
+
+            inp.addEventListener('keydown', (e) => {
 
                 if (e.key === 'Enter') {
 
                     e.preventDefault();
-                    done(true);
-
-                } else if (e.key === 'Escape') {
-
-                    e.preventDefault();
-                    done(false);
+                    ok();
 
                 }
 
             });
 
-            back.addEventListener('click', (e) => {
+            setTimeout(() => {
 
-                const b = e.target.closest('button');
+                inp.focus();
+                inp.select();
 
-                if (b) {
-
-                    done(b.dataset.a === 'ok');
-
-                } else if (e.target === back) {
-
-                    done(false);
-
-                }
-
-            });
+            }, 60);
 
         });
 
     }
 
 
-    // 작은 창: 저장해 둔 재생목록 고르기 (최근 것부터, 맨 끝은 "다른 곳에서 찾기...")
+    // 저장해 둔 재생목록 고르기 (최근 것부터, 맨 끝은 "다른 곳에서 찾기...") → 파일, 'other', 취소하면 null
     function choosePlaylist(list) {
 
         return new Promise((resolve) => {
 
-            const back = document.createElement('div');
+            const m = metalBox('재생목록 불러오기 <small>내 음악\\cocoNut\\재생목록</small>', () => resolve(null));
+            const LIST_ICO = '<svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 14v6M15 17h6"/></svg>';
+            const DIR_ICO = '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
 
-            back.className = 'pk-back';
-            back.innerHTML = '<div class="pk-askwin pl-choose"><div class="pk-asktext">불러올 재생목록을 고르세요</div><div class="pk-list"></div>'
-                + '<div class="pk-btns"><span class="pk-gap"></span><button type="button" class="pk-btn" data-a="cancel">취소</button></div></div>';
+            const add = (label, value, ico, cls) => {
 
-            const box = back.querySelector('.pk-list');
-            const add = (label, value, i, extra) => {
+                const b = document.createElement('button');
 
-                const r = document.createElement('div');
+                b.type = 'button';
+                b.className = 'amenu-item' + (cls || '');
+                b.innerHTML = '<span class="amenu-ico">' + ico + '</span><span class="amenu-txt"></span>';
+                b.querySelector('.amenu-txt').textContent = label;
+                b.addEventListener('click', () => {
 
-                r.className = 'pk-row' + (i % 2 ? ' alt' : '') + (extra || '');
-                r.textContent = label;
-                r.addEventListener('click', () => done(value));
-                box.appendChild(r);
+                    m.close(true);
+                    resolve(value);
 
-            };
-
-            list.forEach((x, i) => add(x.name, x.file, i));
-            add('다른 곳에서 찾기...', 'other', list.length, ' pl-other');
-            document.body.appendChild(back);
-
-            const done = (v) => {
-
-                back.remove();
-                document.removeEventListener('keydown', onKey, true);
-                resolve(v);
+                });
+                m.box.appendChild(b);
 
             };
 
-            const onKey = (e) => {
+            list.forEach((x) => add(x.name, x.file, LIST_ICO, ' pl-row'));
 
-                if (e.key === 'Escape') {
+            const line = document.createElement('div');
 
-                    e.preventDefault();
-                    e.stopPropagation();
-                    done(null);
-
-                }
-
-            };
-
-            document.addEventListener('keydown', onKey, true);
-            back.addEventListener('click', (e) => {
-
-                if (e.target.closest('button') || e.target === back) {
-
-                    done(null);
-
-                }
-
-            });
+            line.className = 'amenu-line';
+            m.box.appendChild(line);
+            add('다른 곳에서 찾기...', 'other', DIR_ICO, ' pl-other');
 
         });
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 꺼내기(EJECT) = 테이프 갈아 끼우기
+    //   스킨 1: 카세트 문이 딸깍 열리고 테이프가 올라온다 → 목록 고르기 → 문 닫힘
+    //   스킨 2: 카세트가 없어 바로 목록 창
+    // -----------------------------------------------------------
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let ejectBusy = false;
+
+
+    function buildDoor() {
+
+        const D = skin.door;
+
+        ui.door = null;
+
+        if (!D) {
+
+            return;
+
+        }
+
+        const UP = D.rise + 24;          // 테이프가 올라올 자리
+        const DOWN = 30;                 // 문이 내려올 자리
+        const bay = mk('div', 'cbay', [D.box[0], D.box[1] - UP, D.box[2], D.box[3] + UP + DOWN]);
+        const hole = mk('div', 'cdoor-hole', [0, UP, D.box[2], D.box[3]], bay);
+        const door = mk('div', 'cdoor', [0, UP, D.box[2], D.box[3]], bay);
+
+        hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
+        door.innerHTML = '<div class="cedge"></div><div class="ctape"><div class="tback"></div><div class="ttop"></div><div class="tbot"></div><div class="tleft"></div><div class="tright"></div><div class="tface"></div></div><div class="cframe"></div><div class="cglass"></div>';
+
+        const tape = door.querySelector('.ctape');
+
+        tape.style.left = D.tape[0] + 'px';
+        tape.style.top = D.tape[1] + 'px';
+        tape.style.width = D.tape[2] + 'px';
+        tape.style.height = D.tape[3] + 'px';
+        tape.querySelector('.tface').style.backgroundImage = 'url(' + skin.dir + 'door-tape.png)';
+        door.querySelector('.cframe').style.backgroundImage = 'url(' + skin.dir + 'door-frame.png)';
+
+        const glass = door.querySelector('.cglass');
+
+        glass.style.left = D.tape[0] + 'px';
+        glass.style.top = D.tape[1] + 'px';
+        glass.style.width = D.tape[2] + 'px';
+        glass.style.height = D.tape[3] + 'px';
+        door.style.setProperty('--rise', -D.rise + 'px');
+
+        if (D.thick) {
+
+            tape.style.setProperty('--tz', D.thick + 'px');
+
+        }
+
+        ui.door = { bay: bay, hole: hole, door: door };
+
+    }
+
+
+    // 스킨 2: 앨범 재킷 뒤에 LP판을 숨겨 두고, 꺼내기를 누르면 재킷 위로 빠져나온다
+    function buildLp() {
+
+        ui.lp = null;
+
+        if (skin.door || skin.turntable || !ui.artbox) {
+
+            return;
+
+        }
+
+        const A = skin.art;
+        const d = Math.round(Math.min(A[2], A[3]) * 0.94);
+        const lp = mk('div', 'lp', [A[0] + Math.round((A[2] - d) / 2), A[1] + Math.round((A[3] - d) / 2), d, d]);
+
+        lp.innerHTML = '<div class="lp-disc"><div class="lp-label"></div><div class="lp-hole"></div></div>';
+        lp.style.setProperty('--rise', -Math.round(A[3] * 0.62) + 'px');
+        stage.insertBefore(lp, ui.artbox);
+        ui.lp = lp;
+
+    }
+
+
+    async function lpOpen() {
+
+        const lp = ui.lp;
+        const label = lp.querySelector('.lp-label');
+        const pic = ui.cover && !ui.cover.classList.contains('hidden') && ui.cover.src ? ui.cover.src : (skin.artImg ? skin.dir + skin.artImg : '');
+
+        label.style.backgroundImage = pic ? 'url("' + pic + '")' : '';
+        lp.classList.remove('closing');
+        lp.classList.add('show');
+        await wait(30);
+        lp.classList.add('opening');
+        await wait(1600);
+
+    }
+
+
+    async function lpClose() {
+
+        const lp = ui.lp;
+
+        lp.classList.remove('opening');
+        void lp.offsetWidth;
+        lp.classList.add('closing');
+        await wait(1300);
+        lp.classList.remove('show', 'closing');
+
+    }
+
+
+    async function doorOpen() {
+
+        const d = ui.door;
+
+        d.door.classList.remove('closing');
+        d.hole.classList.add('show');
+        d.door.classList.add('show');
+        await wait(30);
+
+        // 은색 문이 DECK A 자리에 살짝 나타난 뒤 열린다
+        d.hole.classList.add('vis');
+        d.door.classList.add('vis');
+        await wait(240);
+        ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
+        d.door.classList.add('opening');
+        await wait(3000);
+
+    }
+
+
+    async function doorClose() {
+
+        const d = ui.door;
+
+        d.door.classList.remove('opening');
+        void d.door.offsetWidth;
+        d.door.classList.add('closing');
+        await wait(2650);
+        ui.reels.forEach((r) => (r.style.visibility = ''));
+        d.hole.classList.remove('vis');
+        d.door.classList.remove('vis');
+        await wait(240);
+        d.hole.classList.remove('show');
+        d.door.classList.remove('show', 'closing');
+
+    }
+
+
+    async function ejectMenu() {
+
+        if (ejectBusy) {
+
+            return;
+
+        }
+
+        ejectBusy = true;
+
+        const door = ui.door;
+        const lp = ui.lp;
+
+        // 앱 쪽이 맡는 꺼내기 효과 (휴대폰 세로 LP 스킨의 바늘): { el, open(), close() }
+        const own = !door && !lp && api.ejectFx ? api.ejectFx() : null;
+
+        if (door) {
+
+            await doorOpen();
+
+        } else if (lp) {
+
+            await lpOpen();
+
+        } else if (own) {
+
+            await own.open();
+
+        }
+
+        const list = await api.plList();
+        let done = false;
+
+        const finish = () => {
+
+            if (done) {
+
+                return;
+
+            }
+
+            done = true;
+
+            if (door) {
+
+                setTimeout(() => doorClose().then(() => (ejectBusy = false)), 250);
+
+            } else if (lp) {
+
+                setTimeout(() => lpClose().then(() => (ejectBusy = false)), 250);
+
+            } else if (own) {
+
+                setTimeout(() => own.close().then(() => (ejectBusy = false)), 250);
+
+            } else {
+
+                ejectBusy = false;
+
+            }
+
+        };
+
+        const m = metalBox('재생목록 <small>' + (list.length ? '골라 넣기' : '저장된 목록 없음') + '</small>', finish);
+        const LIST_ICO = '<svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 14v6M15 17h6"/></svg>';
+        const DIR_ICO = '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
+        const SAVE_ICO = '<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>';
+
+        const add = (label, ico, cls, act) => {
+
+            const b = document.createElement('button');
+
+            b.type = 'button';
+            b.className = 'amenu-item' + (cls || '');
+            b.innerHTML = '<span class="amenu-ico">' + ico + '</span><span class="amenu-txt"></span>';
+            b.querySelector('.amenu-txt').textContent = label;
+            b.addEventListener('click', async () => {
+
+                m.close(true);
+                await act();
+                finish();
+
+            });
+            m.box.appendChild(b);
+
+        };
+
+        list.forEach((x) => add(x.name, LIST_ICO, ' pl-row', async () => applyPlaylist(await api.plLoadFile(x.file))));
+
+        if (list.length) {
+
+            const line = document.createElement('div');
+
+            line.className = 'amenu-line';
+            m.box.appendChild(line);
+
+        }
+
+        add('다른 곳에서 찾기...', DIR_ICO, ' pl-other', async () => applyPlaylist(await api.plLoad()));
+        add('지금 목록 저장하기...', SAVE_ICO, ' pl-other', () => savePlaylist());
+
+        // 열린 카세트 문이 보이게: 목록 창은 데크 오른쪽에, 화면은 어둡게 하지 않는다
+        const fxEl = door ? door.bay : (lp ? ui.artbox : (own ? own.el : null));
+
+        if (fxEl) {
+
+            const r = fxEl.getBoundingClientRect();
+            const wrap = m.box.parentElement;
+            const bw = Math.min(420, window.innerWidth - r.right - 24);
+
+            if (bw >= 260) {
+
+                wrap.classList.add('side');
+                m.box.style.width = bw + 'px';
+                m.box.style.marginLeft = Math.round(r.right + 14) + 'px';
+                m.box.style.marginTop = Math.max(12, Math.round(r.top + r.height / 2 - 150)) + 'px';
+                m.box.style.maxHeight = (window.innerHeight - 24 - Math.max(12, Math.round(r.top + r.height / 2 - 150))) + 'px';
+
+            } else if (window.innerHeight - r.bottom >= 220) {
+
+                // 옆자리가 없으면 (휴대폰 세로) 데크 아래쪽에, 데크는 어둡게 하지 않는다
+                const top = Math.round((door ? door.hole.getBoundingClientRect().bottom : r.bottom) + 8);
+
+                wrap.classList.add('below');
+                wrap.style.paddingTop = top + 'px';
+                wrap.style.setProperty('--deck', top + 'px');
+                m.box.style.maxHeight = (window.innerHeight - top - 12) + 'px';
+
+            }
+
+        }
 
     }
 
@@ -548,7 +871,7 @@
         }
 
         // 폴더는 묻지 않고 이름만: 내 음악\cocoNut\재생목록 에 저장 (같은 이름이면 덮어씀)
-        const name = await askName('재생목록 이름 (내 음악\\cocoNut\\재생목록 에 저장, 같은 이름이면 덮어씁니다)', '내 재생목록', '저장');
+        const name = await askName('재생목록 저장 <small>내 음악\\cocoNut\\재생목록</small>', '내 재생목록', '저장');
 
         if (name === null) {
 
@@ -570,15 +893,6 @@
 
 
     async function loadPlaylist() {
-
-        // 안드로이드: 목록 고르기는 앱 쪽 창이 맡는다
-        if (api.android) {
-
-            applyPlaylist(await api.plLoad());
-
-            return;
-
-        }
 
         const list = await api.plList();
 
@@ -2121,7 +2435,7 @@
             // 꺼내기 = 테이프 갈아 끼우기: 재생목록 불러오기 / 저장하기
             if (key === 'eject' && state.mode !== 'radio') {
 
-                api.plMenuPopup();
+                ejectMenu();
 
             }
 
@@ -3678,6 +3992,8 @@
 
             const box = mk('button', 'artbox', skin.art);
 
+            ui.artbox = box;
+
             box.type = 'button';
             box.title = '더블클릭: 앨범 사진 바꾸기 · 오른쪽 버튼: 원래 사진으로';
             box.setAttribute('aria-label', '앨범 사진 바꾸기');
@@ -4557,6 +4873,8 @@
 
         // 테이프 릴
         ui.reels = (skin.reels || []).map((r) => img(r.img, [r.x, r.y, r.s, r.s], 'spin'));
+        buildDoor();
+        buildLp();
 
         // 겹쳐 보이는 화면은 테이프 릴보다 위에
         if (ui.screen) {
@@ -4607,8 +4925,8 @@
             const w = mk('div', 'lpwrap', [L.cx - T.box[0] - L.rx, L.cy - T.box[1] - L.rx, L.rx * 2, L.rx * 2], ui.turntable);
 
             w.style.transform = 'scaleY(' + (L.ry / L.rx).toFixed(3) + ')';
-            ui.lp = img(L.img, [0, 0, L.rx * 2, L.rx * 2], 'spin lp', w);
-            ui.reels.push(ui.lp);
+            ui.ttLabel = img(L.img, [0, 0, L.rx * 2, L.rx * 2], 'spin lplabel', w);
+            ui.reels.push(ui.ttLabel);
 
         }
 

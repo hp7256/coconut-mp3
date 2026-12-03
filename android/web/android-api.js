@@ -175,8 +175,11 @@
             return n === null ? null : call('plSave', items, n);
 
         },
-        plMenuPopup: () => showPlMenu(),
-        plLoad: () => loadPick(),
+        ejectFx: () => ejectFx(),
+        // 재생목록 고르기는 PC 와 같은 화면(금속 목록 창)이 한다
+        plList: async () => ((await call('plNames')) || []).map((n) => ({ name: n, file: n })),
+        plLoadFile: (file) => call('plLoadName', file),
+        plLoad: ask('plPick'),
         onPlMenu: on('pl:menu'),
         onUpdMsg: on('upd:msg'),
         saveRecording: (data, label) => call('saveRecording', null, label),
@@ -453,30 +456,17 @@
 
 
     // -----------------------------------------------------------
-    // 꺼내기(Eject) = 재생목록 갈아 끼우기
-    //   세로 스킨 1 (카세트) : 카세트 문 열림 → 목록 → 고르기 → 문 닫힘
-    //   세로 스킨 2 (LP)     : 바늘이 옆으로 비킴 → 목록 → 고르기 → 바늘이 판 위로
+    // 꺼내기(Eject) 효과 중 앱이 맡는 것: 세로 스킨 2 (LP) 의 바늘
+    //   바늘이 옆으로 비킴 → 목록 → 고르기 → 바늘이 판 위로
+    //   (카세트 문 · 목록 창은 PC 와 같은 공용 화면 코드가 한다: 스킨의 door 설정)
     // -----------------------------------------------------------
 
-    let pendingPl = null;               // 꺼내기 창에서 고른 재생목록 (불러오기가 바로 쓴다)
-
-    const DOOR = [22, 725, 576, 285];   // 세로 스킨 1 그림의 카세트 데크 칸 (문 + 이름판)
-    const BAY_UP = 200;                 // 데크 칸 위 · 아래 여유
-    const BAY_DOWN = 60;
     const ARM = { img: 'arm.webp', box: [265, 65, 166.5, 188], pivot: '162.5px -6px', rest: -18 };   // 턴테이블 안 바늘 팔 (반 크기 좌표)
 
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 
     function ejectFx() {
-
-        const reel = document.querySelector('#stage img[src*="skins/p2/reel"]');
-
-        if (reel) {
-
-            return cassetteFx(reel.parentElement);
-
-        }
 
         const tt = document.querySelector('#stage .turntable');
 
@@ -487,81 +477,6 @@
         }
 
         return null;
-
-    }
-
-
-    function cassetteFx(layer) {
-
-        let hole = layer.querySelector('.cdoor-hole');
-        let door = layer.querySelector('.cdoor');
-
-        if (!door) {
-
-            // 뒤 칸(빈 데크) · 문(테이프 + 문틀)을 데크 자리에 겹쳐 둔다
-            hole = document.createElement('div');
-            door = document.createElement('div');
-            hole.className = 'cdoor-hole';
-            door.className = 'cdoor';
-
-            // 데크 칸: 문이 젖혀지며 넓어 보여도 칸 밖(VU 미터 쪽)으로 삐져나오지 않게 좌우를 잘라 준다
-            // (위쪽은 테이프가 올라올 자리, 아래쪽은 문이 내려올 자리만큼 넉넉히)
-            const bay = document.createElement('div');
-
-            bay.className = 'cbay';
-            bay.style.left = DOOR[0] + 'px';
-            bay.style.top = (DOOR[1] - BAY_UP) + 'px';
-            bay.style.width = DOOR[2] + 'px';
-            bay.style.height = (DOOR[3] + BAY_UP + BAY_DOWN) + 'px';
-            layer.appendChild(bay);
-
-            for (const e of [hole, door]) {
-
-                e.style.left = '0px';
-                e.style.top = BAY_UP + 'px';
-                e.style.width = DOOR[2] + 'px';
-                e.style.height = DOOR[3] + 'px';
-                bay.appendChild(e);
-
-            }
-
-            // 테이프는 문에 실려 같이 젖혀지고, 젖혀지는 동안 위로 밀려 나온다
-            door.innerHTML = '<div class="cedge"></div><div class="ctape"></div><div class="cframe"></div><div class="cglass"></div>';
-
-        }
-
-        const reels = layer.querySelectorAll('img[src*="skins/p2/reel"]');
-
-        return {
-
-            el: hole,
-
-            open: async () => {
-
-                // 딸깍 → 문이 테이프를 싣고 천천히 앞으로 젖혀진다 (android.css 의 cdoorOpen)
-                door.classList.remove('closing');
-                hole.classList.add('show');
-                door.classList.add('show');
-                reels.forEach((r) => (r.style.visibility = 'hidden'));
-                await wait(30);
-                door.classList.add('opening');
-                await wait(3000);
-
-            },
-
-            close: async () => {
-
-                door.classList.remove('opening');
-                void door.offsetWidth;
-                door.classList.add('closing');
-                await wait(2650);
-                hole.classList.remove('show');
-                door.classList.remove('show', 'closing');
-                reels.forEach((r) => (r.style.visibility = ''));
-
-            }
-
-        };
 
     }
 
@@ -614,109 +529,9 @@
 
 
     // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
-    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/back.webp', 'skins/p2/frame.webp', 'skins/p2/tape.webp']) {
+    for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/door-back.png', 'skins/p2/door-frame.png', 'skins/p2/door-tape.png']) {
 
         new Image().src = f;
-
-    }
-
-
-    async function showPlMenu() {
-
-        const fx = ejectFx();
-
-        if (fx) {
-
-            await fx.open();
-
-        }
-
-        const names = (await call('plNames')) || [];
-        const done = () => {
-
-            if (fx) {
-
-                setTimeout(() => fx.close(), 250);
-
-            }
-
-        };
-        const items = names.map((n) => ({
-            icon: 'list',
-            label: n,
-            act: () => {
-
-                pendingPl = n;
-                fire('pl:menu', 'load');
-                done();
-
-            }
-        }));
-
-        if (items.length) {
-
-            items.push('line');
-
-        }
-
-        items.push({ icon: 'load', label: '다른 곳에서 찾기', act: () => { pendingPl = '*'; fire('pl:menu', 'load'); done(); } });
-        items.push({ icon: 'save', label: '지금 목록 저장하기', act: () => { fire('pl:menu', 'save'); done(); } });
-
-        const box = openMenu('재생목록 <small>' + (names.length ? '골라 넣기' : '저장된 목록 없음') + '</small>', items, done);
-
-        // 열린 카세트 문 · 비킨 바늘이 보이게: 목록 창은 데크 아래쪽에, 데크는 어둡게 하지 않는다
-        if (fx) {
-
-            const r = fx.el.getBoundingClientRect();
-            const wrap = box.parentElement;
-            const top = Math.round(r.bottom + 8);
-
-            wrap.classList.add('below');
-            wrap.style.paddingTop = top + 'px';
-            wrap.style.setProperty('--deck', top + 'px');
-            box.style.maxHeight = (window.innerHeight - top - 12) + 'px';
-
-        }
-
-    }
-
-
-    // 재생목록 불러오기: 앱 안 금속 창에서 고른다 (꺼내기 창에서 이미 골랐으면 바로)
-    async function loadPick() {
-
-        let want = pendingPl;
-
-        pendingPl = null;
-
-        if (!want) {
-
-            const names = (await call('plNames')) || [];
-
-            if (!names.length) {
-
-                return call('plPick');
-
-            }
-
-            want = await new Promise((resolve) => {
-
-                const items = names.map((n) => ({ icon: 'list', label: n, act: () => resolve(n) }));
-
-                items.push('line');
-                items.push({ icon: 'load', label: '다른 곳에서 찾기', act: () => resolve('*') });
-                openMenu('재생목록 불러오기', items, () => resolve(null));
-
-            });
-
-        }
-
-        if (!want) {
-
-            return null;
-
-        }
-
-        return want === '*' ? call('plPick') : call('plLoadName', want);
 
     }
 
