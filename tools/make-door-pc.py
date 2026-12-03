@@ -10,5 +10,28 @@ TAPE = (311, 131)                    # skins.js 의 door.tape 크기
 
 Image.open('tools/deck-frame-android.webp').convert('RGBA').resize((W, H), Image.LANCZOS).save(OUT + 'door-frame.png')
 Image.open('tools/deck-back-android.webp').convert('RGB').resize((W, H), Image.LANCZOS).save(OUT + 'door-back.png')
-Image.open('tools/deck-tape-android.webp').convert('RGB').resize(TAPE, Image.LANCZOS).save(OUT + 'door-tape.png')
+# 테이프 라벨은 PC 스킨 1 그림의 손글씨 OLD POPS 라벨로 바꿔 붙인다
+from PIL import ImageDraw as _D
+
+tape = Image.open('tools/deck-tape-android.webp').convert('RGB')
+label = Image.open('renderer/skins/skin1/skin.webp').convert('RGB').crop((503, 577, 755, 607))
+LB = (35, 19, 440, 64)                                        # 휴대폰 테이프 그림의 라벨 자리
+label = label.resize((LB[2] - LB[0], LB[3] - LB[1]), Image.LANCZOS)
+lm = Image.new('L', label.size, 0)
+_D.Draw(lm).rounded_rectangle((0, 0, label.width - 1, label.height - 1), 5, fill=255)
+tape.paste(label, LB[:2], lm)
+tape.resize(TAPE, Image.LANCZOS).save(OUT + 'door-tape.png')
 print('ok')
+
+# 모서리 둥글게 (반지름 16): 열린 칸 · 문틀 모서리가 각져 보이지 않게
+from PIL import ImageDraw, ImageChops
+
+# 문틀 윗모서리는 문이 젖혀지면 납작해 보이므로 더 크게 (24)
+for f, r in (('door-back.png', 16), ('door-frame.png', 24)):
+
+    im = Image.open(OUT + f).convert('RGBA')
+    m = Image.new('L', (im.width * 4, im.height * 4), 0)
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, m.width - 1, m.height - 1), r * 4, fill=255)
+    m = m.resize(im.size, Image.LANCZOS)
+    im.putalpha(ImageChops.multiply(im.getchannel('A'), m))
+    im.save(OUT + f)
