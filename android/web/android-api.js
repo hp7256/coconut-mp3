@@ -99,7 +99,12 @@
 
     window.api = {
         android: true,
-        keepRatio: true,
+        // 세로 화면은 몸체 비율을 지키고, 가로 화면은 화면에 꽉 채운다 (릴 · 노브 같은 둥근 부품은 원으로 유지)
+        get keepRatio() {
+
+            return window.innerHeight > window.innerWidth;
+
+        },
         portraitSkin: 'p2',                // 기본 세로 스킨: 카세트 데크
         version: A ? A.version() : '',
         fileUrl: (p) => (A ? A.mediaUrl(p) : p),
