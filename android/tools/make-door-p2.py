@@ -26,7 +26,7 @@ def rounded(im, r):
 
 # 테이프: 라벨을 손글씨로
 tape = Image.open('tools/deck-tape-android.webp').convert('RGB')
-label = Image.open('renderer/skins/skin1/skin.webp').convert('RGB').crop((503, 577, 755, 607))
+label = Image.open('tools/label-oldpops.png').convert('RGB')        # PC 스킨 1 의 손글씨 라벨
 label = label.resize((LB[2] - LB[0], LB[3] - LB[1]), Image.LANCZOS)
 lm = Image.new('L', label.size, 0)
 ImageDraw.Draw(lm).rounded_rectangle((0, 0, label.width - 1, label.height - 1), 5, fill=255)

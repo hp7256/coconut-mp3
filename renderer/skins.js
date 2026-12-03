@@ -74,12 +74,13 @@ window.SKINS = {
             list: [1162, 450, 40, 34]
         },
         spectrum: { box: [447, 452, 110, 30], bars: 9, barW: 10, gap: 2, small: true },
-        // 꺼내기(EJECT): DECK A 의 은색 카세트 문(스킨 그림에 그려져 있는 것과 같은 그림)이 열리고 테이프가 올라온다 (tools/make-door-pc.py · bake-door-skin1.py)
-        door: { box: [418, 529, 388, 185], tape: [37, 37, 315, 131], rise: 34 },
+        // 꺼내기(EJECT): 데크 칸(back) 안에 테이프가 서 있고, 은색 문(box)만 아래 경첩을 축으로 앞으로 눕는다 (angle = 다 열린 각도).
+        // 그림은 모두 큰 참고 그림(tools/deck-open-ref.png)에서 뽑은 것. 문이 57.79도일 때 그 그림과 똑같이 겹친다.
+        // persp · edge 와 릴 자리는 tools/make-door-ref.py 가 계산해 알려 주는 값 (스킨 그림의 닫힌 문도 거기서 그린다)
+        door: { art: true, back: [440, 528, 340, 185], box: [454, 533, 312, 174], angle: 80, persp: 1492, edge: 6.22 },
         reels: [
-            // 스킨 그림에 그려 넣은 테이프(door-tape.png)의 릴 중심 (547, 637) · (678, 637) (tools/bake-door-skin1.py)
-            { img: 'door-reel.png', x: 529, y: 619, s: 36 },
-            { img: 'door-reel.png', x: 660, y: 619, s: 36 }
+            { img: 'door-reel-l.png', x: 528, y: 608, s: 54 },
+            { img: 'door-reel-r.png', x: 641, y: 608, s: 54 }
         ],
         playlist: {
             box: [825, 573, 328, 118], row: 30, font: 15, dim: [820, 566, 362, 130],

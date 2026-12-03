@@ -583,6 +583,14 @@
 
         }
 
+        if (D.art) {
+
+            buildDoorArt(D);
+
+            return;
+
+        }
+
         const UP = D.rise + 40;          // 테이프가 올라올 자리
         const DOWN = 40;                 // 문이 내려올 자리
         const bay = mk('div', 'cbay', [D.box[0], D.box[1] - UP, D.box[2], D.box[3] + UP + DOWN]);
@@ -629,6 +637,51 @@
 
         // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
         for (const f of ['door-back.png', 'door-frame.png', 'door-tape.png']) {
+
+            new Image().src = skin.dir + f;
+
+        }
+
+    }
+
+
+    // 그림으로 된 문 (스킨 1, door.art): 데크 칸 그림(door-back.png, 테이프가 서 있는 안쪽까지) 위에서
+    // 펴 놓은 문틀 그림(door-frame.png)이 아래 경첩을 축으로 앞으로 눕는다 (door.angle 까지).
+    // 원근(door.persp)은 반쯤 열렸을 때 참고 그림과 똑같이 겹치도록 계산한 값이다 (tools/doorgeo.py · make-door-ref.py)
+    function buildDoorArt(D) {
+
+        const B = D.back;
+        const bay = mk('div', 'cbay art', B);
+        const hole = mk('div', 'cdoor-hole', [0, 0, B[2], B[3]], bay);
+        const door = mk('div', 'cdoor', [D.box[0] - B[0], D.box[1] - B[1], D.box[2], D.box[3]], bay);
+        const parts = { cedge: 'door-edge.png', cframe: 'door-frame.png', cglass: 'door-glass.png' };
+
+        hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
+        door.innerHTML = '<div class="cedge"></div><div class="cframe"></div><div class="cglass"></div>';
+
+        for (const k in parts) {
+
+            door.querySelector('.' + k).style.backgroundImage = 'url(' + skin.dir + parts[k] + ')';
+
+        }
+
+        bay.style.setProperty('--persp', D.persp + 'px');
+        bay.style.setProperty('--ang', D.angle + 'deg');
+        bay.style.setProperty('--edge', D.edge + 'px');
+
+        // 칸 · 문은 늘 그려 둔다 (꺼내기를 눌러도 그림이 바뀌지 않아 깜빡임이 없다). 릴은 문 유리 뒤에서 돈다
+        for (const r of ui.reels) {
+
+            r.style.left = (parseFloat(r.style.left) - B[0]) + 'px';
+            r.style.top = (parseFloat(r.style.top) - B[1]) + 'px';
+            bay.insertBefore(r, door);
+
+        }
+
+        ui.door = { bay: bay, hole: hole, door: door, tape: null };
+
+        // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
+        for (const f of ['door-back.png', 'door-frame.png', 'door-glass.png', 'door-edge.png']) {
 
             new Image().src = skin.dir + f;
 
@@ -692,18 +745,22 @@
     async function doorOpen() {
 
         const d = ui.door;
+        const moving = d.tape ? [d.door, d.tape] : [d.door];          // 그림 문(door.art)은 테이프가 칸 그림 안에 있다
 
-        d.door.classList.remove('closing');
-        d.tape.classList.remove('closing');
+        moving.forEach((e) => e.classList.remove('closing'));
         d.hole.classList.add('show');
-        d.tape.classList.add('show');
-        d.door.classList.add('show');
+        moving.forEach((e) => e.classList.add('show'));
         // 스킨 그림의 닫힌 문과 같은 그림이 그 자리에 겹쳐진 뒤 열린다 (바뀌는 티가 나지 않는다)
         await wait(60);
-        ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
+
+        if (d.tape) {
+
+            ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
+
+        }
+
         d.hole.classList.add('open');
-        d.door.classList.add('opening');
-        d.tape.classList.add('opening');
+        moving.forEach((e) => e.classList.add('opening'));
         await wait(3000);
 
     }
@@ -712,18 +769,16 @@
     async function doorClose() {
 
         const d = ui.door;
+        const moving = d.tape ? [d.door, d.tape] : [d.door];
 
-        d.door.classList.remove('opening');
-        d.tape.classList.remove('opening');
+        moving.forEach((e) => e.classList.remove('opening'));
         void d.door.offsetWidth;
-        d.door.classList.add('closing');
-        d.tape.classList.add('closing');
+        moving.forEach((e) => e.classList.add('closing'));
         setTimeout(() => d.hole.classList.remove('open'), 1300);
         await wait(2650);
         ui.reels.forEach((r) => (r.style.visibility = ''));
         d.hole.classList.remove('show');
-        d.door.classList.remove('show', 'closing');
-        d.tape.classList.remove('show', 'closing');
+        moving.forEach((e) => e.classList.remove('show', 'closing'));
 
     }
 

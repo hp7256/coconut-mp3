@@ -3,3 +3,4 @@ dist/
 bin/
 *.log
 android/app/coconut.keystore
+__pycache__/
