@@ -343,3 +343,41 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
 .mb.sq svg{transform:scale(1.45);margin-bottom:6px}
 .mb.sq .ytico{transform:scale(1.45);margin-bottom:6px}
 .mb.sq .ytico svg{transform:none;margin:0}
+
+/* 꺼내기: 스킨 1 DECK A 카세트 문
+   딸깍 → 문(테이프를 실은 채)이 천천히 앞으로 젖혀지고 테이프가 위로 밀려 나온다. 닫기는 거꾸로 */
+.cbay{position:absolute;overflow:hidden;pointer-events:none}
+.cdoor-hole,.cdoor{position:absolute;display:none;pointer-events:none}
+.cdoor-hole.show,.cdoor.show{display:block}
+.cdoor-hole{background:0 0/100% 100%;border-radius:8px;box-shadow:inset 0 8px 18px rgba(0,0,0,.9)}
+.cdoor{transform-origin:50% 97%;transform:perspective(2200px) rotateX(0);transform-style:preserve-3d;border-radius:12px}
+.cdoor .cedge{position:absolute;left:2px;right:2px;top:0;height:16px;border-radius:12px 12px 6px 6px/8px 8px 4px 4px;transform-origin:50% 0;transform:rotateX(-90deg);
+  background:linear-gradient(180deg,#3a3a3a 0%,#8a8a8a 14%,#c9c9c9 42%,#8f8f8f 78%,#4a4a4a 100%),#888;
+  box-shadow:inset 0 2px 1px rgba(0,0,0,.55),inset 0 -2px 2px rgba(0,0,0,.35)}
+.cdoor .ctape{position:absolute;transform:translateZ(-7px);background:0 0/100% 100%;border-radius:7px}
+.cdoor .cframe{position:absolute;inset:0;background:0 0/100% 100%;border-radius:12px}
+.cdoor.opening{animation:cdoorOpen 3s linear forwards}
+.cdoor.opening .ctape{animation:ctapeOut 3s linear forwards}
+.cdoor.closing{animation:cdoorClose 2.6s linear forwards}
+.cdoor.closing .ctape{animation:ctapeIn 2.6s linear forwards}
+@keyframes cdoorOpen{
+  0%{transform:perspective(2200px) rotateX(0);animation-timing-function:ease-out}
+  7%{transform:perspective(2200px) rotateX(-6deg);animation-timing-function:ease-in-out}
+  13%{transform:perspective(2200px) rotateX(-3deg);animation-timing-function:cubic-bezier(.4,0,.3,1)}
+  86%{transform:perspective(2200px) rotateX(-58deg);animation-timing-function:ease-in-out}
+  100%{transform:perspective(2200px) rotateX(-55deg)}}
+@keyframes cdoorClose{
+  0%{transform:perspective(2200px) rotateX(-55deg);animation-timing-function:cubic-bezier(.5,0,.75,.6)}
+  88%{transform:perspective(2200px) rotateX(1.5deg);animation-timing-function:ease-out}
+  94%{transform:perspective(2200px) rotateX(-1deg)}
+  100%{transform:perspective(2200px) rotateX(0)}}
+@keyframes ctapeOut{
+  0%,15%{transform:translateY(0) translateZ(-7px);animation-timing-function:cubic-bezier(.35,0,.25,1)}
+  92%{transform:translateY(calc(var(--rise) * 1.04)) translateZ(-7px);animation-timing-function:ease-in-out}
+  100%{transform:translateY(var(--rise)) translateZ(-7px)}}
+@keyframes ctapeIn{
+  0%{transform:translateY(var(--rise)) translateZ(-7px);animation-timing-function:cubic-bezier(.4,0,.6,1)}
+  70%,100%{transform:translateY(0) translateZ(-7px)}}
+/* 꺼내기 목록 창: 열린 문이 보이게 데크 오른쪽에, 화면은 어둡게 하지 않는다 */
+.amenu.side{align-items:flex-start;justify-content:flex-start}
+.amenu.side.show{background:transparent}

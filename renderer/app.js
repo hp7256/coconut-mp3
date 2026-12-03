@@ -560,6 +560,184 @@
     }
 
 
+    // -----------------------------------------------------------
+    // 꺼내기(EJECT) = 테이프 갈아 끼우기
+    //   스킨 1: 카세트 문이 딸깍 열리고 테이프가 올라온다 → 목록 고르기 → 문 닫힘
+    //   스킨 2: 카세트가 없어 바로 목록 창
+    // -----------------------------------------------------------
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    let ejectBusy = false;
+
+
+    function buildDoor() {
+
+        const D = skin.door;
+
+        ui.door = null;
+
+        if (!D) {
+
+            return;
+
+        }
+
+        const UP = D.rise + 24;          // 테이프가 올라올 자리
+        const DOWN = 30;                 // 문이 내려올 자리
+        const bay = mk('div', 'cbay', [D.box[0], D.box[1] - UP, D.box[2], D.box[3] + UP + DOWN]);
+        const hole = mk('div', 'cdoor-hole', [0, UP, D.box[2], D.box[3]], bay);
+        const door = mk('div', 'cdoor', [0, UP, D.box[2], D.box[3]], bay);
+
+        hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
+        door.innerHTML = '<div class="cedge"></div><div class="ctape"></div><div class="cframe"></div>';
+
+        const tape = door.querySelector('.ctape');
+
+        tape.style.left = D.tape[0] + 'px';
+        tape.style.top = D.tape[1] + 'px';
+        tape.style.width = D.tape[2] + 'px';
+        tape.style.height = D.tape[3] + 'px';
+        tape.style.backgroundImage = 'url(' + skin.dir + 'door-tape.png)';
+        door.querySelector('.cframe').style.backgroundImage = 'url(' + skin.dir + 'door-frame.png)';
+        door.style.setProperty('--rise', -D.rise + 'px');
+        ui.door = { bay: bay, hole: hole, door: door };
+
+    }
+
+
+    async function doorOpen() {
+
+        const d = ui.door;
+
+        d.door.classList.remove('closing');
+        d.hole.classList.add('show');
+        d.door.classList.add('show');
+        ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
+        await wait(30);
+        d.door.classList.add('opening');
+        await wait(3000);
+
+    }
+
+
+    async function doorClose() {
+
+        const d = ui.door;
+
+        d.door.classList.remove('opening');
+        void d.door.offsetWidth;
+        d.door.classList.add('closing');
+        await wait(2650);
+        d.hole.classList.remove('show');
+        d.door.classList.remove('show', 'closing');
+        ui.reels.forEach((r) => (r.style.visibility = ''));
+
+    }
+
+
+    async function ejectMenu() {
+
+        if (ejectBusy) {
+
+            return;
+
+        }
+
+        ejectBusy = true;
+
+        const door = ui.door;
+
+        if (door) {
+
+            await doorOpen();
+
+        }
+
+        const list = await api.plList();
+        let done = false;
+
+        const finish = () => {
+
+            if (done) {
+
+                return;
+
+            }
+
+            done = true;
+
+            if (door) {
+
+                setTimeout(() => doorClose().then(() => (ejectBusy = false)), 250);
+
+            } else {
+
+                ejectBusy = false;
+
+            }
+
+        };
+
+        const m = metalBox('재생목록 <small>' + (list.length ? '골라 넣기' : '저장된 목록 없음') + '</small>', finish);
+        const LIST_ICO = '<svg viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M18 14v6M15 17h6"/></svg>';
+        const DIR_ICO = '<svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
+        const SAVE_ICO = '<svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg>';
+
+        const add = (label, ico, cls, act) => {
+
+            const b = document.createElement('button');
+
+            b.type = 'button';
+            b.className = 'amenu-item' + (cls || '');
+            b.innerHTML = '<span class="amenu-ico">' + ico + '</span><span class="amenu-txt"></span>';
+            b.querySelector('.amenu-txt').textContent = label;
+            b.addEventListener('click', async () => {
+
+                m.close(true);
+                await act();
+                finish();
+
+            });
+            m.box.appendChild(b);
+
+        };
+
+        list.forEach((x) => add(x.name, LIST_ICO, ' pl-row', async () => applyPlaylist(await api.plLoadFile(x.file))));
+
+        if (list.length) {
+
+            const line = document.createElement('div');
+
+            line.className = 'amenu-line';
+            m.box.appendChild(line);
+
+        }
+
+        add('다른 곳에서 찾기...', DIR_ICO, ' pl-other', async () => applyPlaylist(await api.plLoad()));
+        add('지금 목록 저장하기...', SAVE_ICO, ' pl-other', () => savePlaylist());
+
+        // 열린 카세트 문이 보이게: 목록 창은 데크 오른쪽에, 화면은 어둡게 하지 않는다
+        if (door) {
+
+            const r = door.bay.getBoundingClientRect();
+            const wrap = m.box.parentElement;
+            const bw = Math.min(420, window.innerWidth - r.right - 24);
+
+            if (bw >= 260) {
+
+                wrap.classList.add('side');
+                m.box.style.width = bw + 'px';
+                m.box.style.marginLeft = Math.round(r.right + 14) + 'px';
+                m.box.style.marginTop = Math.max(12, Math.round(r.top + r.height / 2 - 150)) + 'px';
+                m.box.style.maxHeight = (window.innerHeight - 24 - Math.max(12, Math.round(r.top + r.height / 2 - 150))) + 'px';
+
+            }
+
+        }
+
+    }
+
+
     async function savePlaylist() {
 
         if (state.files.length === 0) {
@@ -2004,7 +2182,7 @@
             // 꺼내기 = 테이프 갈아 끼우기: 재생목록 불러오기 / 저장하기
             if (key === 'eject' && state.mode !== 'radio') {
 
-                api.plMenuPopup();
+                ejectMenu();
 
             }
 
@@ -3818,6 +3996,7 @@
 
         // 테이프 릴
         ui.reels = (skin.reels || []).map((r) => img(r.img, [r.x, r.y, r.s, r.s], 'spin'));
+        buildDoor();
 
         // 재생목록
         const PL = skin.playlist;
