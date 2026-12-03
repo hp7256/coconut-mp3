@@ -1,5 +1,5 @@
 # 안드로이드 APK 릴리스
-# android/app/build.gradle.kts 의 versionName 릴리스(android-v0.1.0 같은)가 아직 없으면
+# android/app/build.gradle.kts 의 versionName 릴리스(android-v26.12.03-1 같은)가 아직 없으면
 # APK 를 만들어 "미리 보기(prerelease)" 릴리스로 올린다. 이미 있으면 아무것도 하지 않는다.
 # 미리 보기 릴리스는 PC 버전의 새 버전 확인(releases/latest)에 잡히지 않는다.
 

@@ -20,8 +20,9 @@ android {
         applicationId = "com.cladco.coconut"
         minSdk = 24
         targetSdk = 35
-        versionCode = 39
-        versionName = "0.4.17"
+        // 버전 이름: 년.월.일-그날의 빌드 차수 (예: 26.12.03-1). versionCode 는 올릴 때마다 1 씩 늘린다
+        versionCode = 40
+        versionName = "26.12.03-1"
 
     }
 
