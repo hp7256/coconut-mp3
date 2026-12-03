@@ -1,6 +1,7 @@
 # 스킨 1 꺼내기(EJECT): 큰 참고 그림(tools/deck-open-ref.png)에서 문 · 데크 안쪽 · 테이프 그림을 뽑아낸다
 #   다 열렸을 때 화면이 참고 그림과 똑같이 겹치도록, 문은 참고 그림의 젖혀진 문을 펴서(원근 되돌리기) 만든다
-#   - door-back.png   데크 칸 (테두리 + 안쪽 기계 + 서 있는 테이프, 라벨은 손글씨 OLD POPS)
+#   - door-back.png   데크 칸 (테두리 + 안쪽 기계)
+#   - door-tape.png   테이프 (칸 그림 위에서 따로 움직인다)
 #   - door-frame.png  펴 놓은 문틀 (유리 자리는 뚫림)
 #   - door-glass.png  유리에 비친 대각선 반사 + 윗테 그늘 (반투명, 문에 붙어 함께 움직인다)
 #   - door-edge.png   문 윗면 (두께)
@@ -253,6 +254,35 @@ slab[int(BEZEL[3]) - 46:, 1074:] = True
 rows = np.clip(yi - int(round(off)), 0, H - 1)
 back[slab] = flip[rows, xx.astype(np.int32)][slab]
 
+# ───────── 4-1. 테이프를 칸 그림에서 떼어 낸다 (문이 열릴수록 조금씩 내려온다) ─────────
+#   TAPE = 문이 참고 그림 각도일 때의 자리 (칸 안 좌표, PC px). 닫혔을 때는 TAPE_UP 만큼 위, 다 열리면 그만큼 더 아래
+TAPE = (36, 32, 268, 136)
+TAPE_UP = 9
+tape_src = back.copy()
+tx0, ty0 = G.bay_to_ref((TAPE[0], TAPE[1]))
+tx1, ty1 = G.bay_to_ref((TAPE[0] + TAPE[2], TAPE[1] + TAPE[3]))
+tm = np.zeros((H * 4, W * 4), np.uint8)
+x0, x1 = (CAS[0] + SHIFT) * 4, (CAS[1] + SHIFT) * 4
+cv2.rectangle(tm, (x0, 235 * 4), (x1, int(ty1 * 4) + 8), 255, -1)                # 몸통
+cv2.rectangle(tm, (x0 + 6 * 4 + 20, 207 * 4), (x1 - 6 * 4 - 20, 240 * 4), 255, -1)     # 윗면 (양 끝이 조금 들어가 있고 둥글다)
+cv2.rectangle(tm, (x0 + 6 * 4, 207 * 4 + 20), (x1 - 6 * 4, 240 * 4), 255, -1)
+
+for cx in (x0 + 6 * 4 + 20, x1 - 6 * 4 - 20):
+
+    cv2.circle(tm, (cx, 207 * 4 + 20), 20, 255, -1)
+
+tm = cv2.resize(tm, (W, H), interpolation=cv2.INTER_AREA)
+tape_rgba = np.dstack([u8(tape_src), tm])
+
+# 테이프가 있던 자리: 테이프가 내려가면 보이는 위쪽은 바로 위의 기계를 이어 내리고, 아래는 어둡게
+above = back[200:205].mean(axis=0)
+
+for y in range(206, CAS_BOTTOM + 2):
+
+    t = np.clip((y - 206) / 80.0, 0, 1)
+    f = 1 - 0.92 * t * t * (3 - 2 * t)
+    back[y, CAS[0] + SHIFT:CAS[1]] = np.maximum(above[CAS[0] + SHIFT:CAS[1]] * f, 8)
+
 # 테두리 바깥은 투명 (둥근 모서리)
 SS = 4
 am = np.zeros((H * SS, W * SS), np.uint8)
@@ -302,6 +332,11 @@ def rrect(w, h, x0, y0, x1, y1, r):
 M = np.float32([[1 / (G.K * Z), 0, G.X0], [0, 1 / (G.K * Z), G.Y0], [0, 0, 1]])
 back2 = half(warp(back_rgba, M, (bw * Z, bh * Z)))
 
+# 테이프
+M = np.float32([[1 / (G.K * Z), 0, tx0], [0, 1 / (G.K * Z), ty0], [0, 0, 1]])
+tape2 = half(warp(tape_rgba, M, (TAPE[2] * Z, TAPE[3] * Z)))
+tape2[-2:, :, 3] = 0
+
 # 문틀 · 유리 (참고 그림의 젖혀진 문을 편다)
 M = cv2.getPerspectiveTransform(np.float32([(0, 0), (dw * Z, 0), (dw * Z, dh * Z), (0, dh * Z)]), door_quad(0, 0, dw, dh))
 flat = warp(u8(ref), M, (dw * Z, dh * Z))
@@ -334,6 +369,7 @@ cv2.ellipse(em, (dw * Z - 9 * Z, eh), (7 * Z, eh), 0, 270, 360, 255, -1)
 edge2 = half(np.dstack([ef, em]))
 
 cv2.imwrite(D + 'door-back.png', back2)
+cv2.imwrite(D + 'door-tape.png', tape2)
 cv2.imwrite(D + 'door-frame.png', frame2)
 cv2.imwrite(D + 'door-glass.png', glass2)
 cv2.imwrite(D + 'door-edge.png', edge2)
@@ -354,7 +390,7 @@ for name, cx in (('l', REEL_X[0] + SHIFT), ('r', REEL_X[1] + SHIFT)):
     cv2.circle(m, (RS * Z // 2, RS * Z // 2), RS * Z // 2 - 2, 255, -1)
     m = cv2.GaussianBlur(m, (0, 0), 2)
     cv2.imwrite(D + 'door-reel-' + name + '.png', half(np.dstack([img, m])))
-    reels.append((G.BAY[0] + bx, G.BAY[1] + by, RS))
+    reels.append((G.BAY[0] + bx, G.BAY[1] + by - TAPE_UP, RS))                  # 닫혔을 때 자리
 
 print('reels', reels)
 
@@ -388,10 +424,13 @@ def over(dst, src, x, y):
 back1 = half(back2)
 frame1 = half(frame2)
 over(rgb, back1, G.BAY[0], G.BAY[1])
+over(rgb, half(tape2), G.BAY[0] + TAPE[0], G.BAY[1] + TAPE[1] - TAPE_UP)
 over(rgb, frame1, G.BAY[0] + G.DOOR[0], G.BAY[1] + G.DOOR[1])
+over(rgb, half(glass2), G.BAY[0] + G.DOOR[0], G.BAY[1] + G.DOOR[1])
 skin[..., :3] = u8(rgb)
 Image.fromarray(skin).save(D + 'skin.webp', 'WEBP', quality=93, method=6)
 print('door: back %s  box %s  angle %.2f  persp %.0f  edge %.2f' % (list(G.BAY), list(G.DOOR), G.ANG, G.PERSP, G.EDGE))
+print('tape (닫혔을 때):', [G.BAY[0] + TAPE[0], G.BAY[1] + TAPE[1] - TAPE_UP, TAPE[2], TAPE[3]], ' 참고 그림 각도에서 +%d' % TAPE_UP)
 
 if DBG:
 

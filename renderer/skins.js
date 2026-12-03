@@ -74,13 +74,14 @@ window.SKINS = {
             list: [1162, 450, 40, 34]
         },
         spectrum: { box: [447, 452, 110, 30], bars: 9, barW: 10, gap: 2, small: true },
-        // 꺼내기(EJECT): 데크 칸(back) 안에 테이프가 서 있고, 은색 문(box)만 아래 경첩을 축으로 앞으로 눕는다 (angle = 다 열린 각도).
+        // 꺼내기(EJECT): 데크 칸(back) 안에 테이프(tape)가 서 있고, 은색 문(box)이 아래 경첩을 축으로 앞으로 눕는다 (angle = 다 열린 각도).
+        // 문이 열릴수록 테이프는 drop px 까지 내려온다. box · tape · reels 는 닫혔을 때 자리.
         // 그림은 모두 큰 참고 그림(tools/deck-open-ref.png)에서 뽑은 것. 문이 57.79도일 때 그 그림과 똑같이 겹친다.
-        // persp · edge 와 릴 자리는 tools/make-door-ref.py 가 계산해 알려 주는 값 (스킨 그림의 닫힌 문도 거기서 그린다)
-        door: { art: true, back: [440, 528, 340, 185], box: [454, 533, 312, 174], angle: 80, persp: 1492, edge: 6.22 },
+        // persp · edge · tape · 릴 자리는 tools/make-door-ref.py 가 계산해 알려 주는 값 (스킨 그림의 닫힌 모습도 거기서 그린다)
+        door: { art: true, back: [440, 528, 340, 185], box: [454, 533, 312, 174], tape: [476, 551, 268, 136], angle: 80, drop: 22, dropPow: 2.75, persp: 1492, edge: 6.22 },
         reels: [
-            { img: 'door-reel-l.png', x: 528, y: 608, s: 54 },
-            { img: 'door-reel-r.png', x: 641, y: 608, s: 54 }
+            { img: 'door-reel-l.png', x: 528, y: 599, s: 54 },
+            { img: 'door-reel-r.png', x: 641, y: 599, s: 54 }
         ],
         playlist: {
             box: [825, 573, 328, 118], row: 30, font: 15, dim: [820, 566, 362, 130],

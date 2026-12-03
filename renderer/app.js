@@ -645,18 +645,22 @@
     }
 
 
-    // 그림으로 된 문 (스킨 1, door.art): 데크 칸 그림(door-back.png, 테이프가 서 있는 안쪽까지) 위에서
+    // 그림으로 된 문 (스킨 1, door.art): 데크 칸 그림(door-back.png) 위에 테이프(door-tape.png)가 서 있고,
     // 펴 놓은 문틀 그림(door-frame.png)이 아래 경첩을 축으로 앞으로 눕는다 (door.angle 까지).
-    // 원근(door.persp)은 반쯤 열렸을 때 참고 그림과 똑같이 겹치도록 계산한 값이다 (tools/doorgeo.py · make-door-ref.py)
+    // 문이 열릴수록 테이프는 조금씩 내려온다 (door.drop px). 칸 · 테이프 · 문은 늘 그려 두고 꺼내기 때 움직이기만 한다.
+    // 원근(door.persp)은 문이 반쯤 열렸을 때 참고 그림과 똑같이 겹치도록 계산한 값이다 (tools/doorgeo.py · make-door-ref.py)
     function buildDoorArt(D) {
 
         const B = D.back;
+        const T = D.tape;
         const bay = mk('div', 'cbay art', B);
         const hole = mk('div', 'cdoor-hole', [0, 0, B[2], B[3]], bay);
+        const cas = mk('div', 'ccas', [T[0] - B[0], T[1] - B[1], T[2], T[3]], bay);
         const door = mk('div', 'cdoor', [D.box[0] - B[0], D.box[1] - B[1], D.box[2], D.box[3]], bay);
         const parts = { cedge: 'door-edge.png', cframe: 'door-frame.png', cglass: 'door-glass.png' };
 
         hole.style.backgroundImage = 'url(' + skin.dir + 'door-back.png)';
+        cas.style.backgroundImage = 'url(' + skin.dir + 'door-tape.png)';
         door.innerHTML = '<div class="cedge"></div><div class="cframe"></div><div class="cglass"></div>';
 
         for (const k in parts) {
@@ -666,26 +670,118 @@
         }
 
         bay.style.setProperty('--persp', D.persp + 'px');
-        bay.style.setProperty('--ang', D.angle + 'deg');
         bay.style.setProperty('--edge', D.edge + 'px');
 
-        // 칸 · 문은 늘 그려 둔다 (꺼내기를 눌러도 그림이 바뀌지 않아 깜빡임이 없다). 릴은 문 유리 뒤에서 돈다
+        // 릴은 테이프에 붙어 함께 움직이고, 문 유리 뒤에서 돈다
         for (const r of ui.reels) {
 
-            r.style.left = (parseFloat(r.style.left) - B[0]) + 'px';
-            r.style.top = (parseFloat(r.style.top) - B[1]) + 'px';
-            bay.insertBefore(r, door);
+            r.style.left = (parseFloat(r.style.left) - T[0]) + 'px';
+            r.style.top = (parseFloat(r.style.top) - T[1]) + 'px';
+            cas.appendChild(r);
 
         }
 
-        ui.door = { bay: bay, hole: hole, door: door, tape: null };
+        ui.door = { bay: bay, hole: hole, door: door, tape: null, cas: cas, art: D };
+        doorArtPose(0);
 
-        // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
-        for (const f of ['door-back.png', 'door-frame.png', 'door-glass.png', 'door-edge.png']) {
+    }
 
-            new Image().src = skin.dir + f;
 
-        }
+    // 그림 문을 a 도만큼 연 모습으로: 문은 젖혀지고, 테이프는 그만큼 내려온다 (처음엔 거의 안 움직이다 뒤로 갈수록 많이)
+    function doorArtPose(a) {
+
+        const d = ui.door;
+        const D = d.art;
+        const t = Math.max(0, a / D.angle);
+
+        d.door.style.transform = 'perspective(' + D.persp + 'px) rotateX(' + (-a).toFixed(3) + 'deg)';
+        d.cas.style.transform = 'translateY(' + (D.drop * Math.pow(t, D.dropPow || 2.75)).toFixed(2) + 'px)';
+
+    }
+
+
+    // CSS cubic-bezier 와 같은 속도 곡선
+    function bezier(x1, y1, x2, y2) {
+
+        return (x) => {
+
+            let t = x;
+
+            for (let i = 0; i < 8; i++) {
+
+                const fx = 3 * x1 * t * (1 - t) * (1 - t) + 3 * x2 * t * t * (1 - t) + t * t * t - x;
+                const dx = 3 * x1 * (1 - t) * (1 - 3 * t) + 3 * x2 * t * (2 - 3 * t) + 3 * t * t;
+
+                if (Math.abs(dx) < 1e-6) {
+
+                    break;
+
+                }
+
+                t -= fx / dx;
+
+            }
+
+            t = Math.max(0, Math.min(1, t));
+
+            return 3 * y1 * t * (1 - t) * (1 - t) + 3 * y2 * t * t * (1 - t) + t * t * t;
+
+        };
+
+    }
+
+
+    const EASE_OUT = bezier(0, 0, 0.58, 1);
+    const EASE_IO = bezier(0.42, 0, 0.58, 1);
+
+    // 그림 문 움직임: [시각(0~1), 각도(다 열린 각도의 몇 배 또는 도), 다음 구간의 속도 곡선]
+    //   열기: 딸깍 하고 살짝 튕긴 뒤 → 끝까지 눕고 → 조금 되튀어 멈춘다. 닫기: 올라와 딸깍 닫힌다
+    const DOOR_ART_OPEN = [[0, { deg: 0 }, EASE_OUT], [0.06, { deg: 5 }, EASE_IO], [0.12, { deg: 2.5 }, bezier(0.4, 0, 0.3, 1)],
+        [0.84, { k: 1.02 }, EASE_IO], [0.93, { k: 0.985 }, EASE_IO], [1, { k: 1 }, null]];
+    const DOOR_ART_CLOSE = [[0, { k: 1 }, bezier(0.45, 0, 0.7, 0.55)], [0.88, { deg: -1.2 }, EASE_OUT], [0.94, { deg: 0.8 }, EASE_IO], [1, { deg: 0 }, null]];
+
+
+    function doorArtRun(keys, ms) {
+
+        const A = ui.door.art.angle;
+        const deg = (v) => (v.k !== undefined ? v.k * A : v.deg);
+
+        return new Promise((done) => {
+
+            const t0 = performance.now();
+
+            const step = () => {
+
+                const p = Math.min(1, (performance.now() - t0) / ms);
+                let i = 0;
+
+                while (i < keys.length - 2 && p >= keys[i + 1][0]) {
+
+                    i++;
+
+                }
+
+                const a = keys[i];
+                const b = keys[i + 1];
+                const u = Math.max(0, Math.min(1, (p - a[0]) / (b[0] - a[0])));
+
+                doorArtPose(deg(a[1]) + (deg(b[1]) - deg(a[1])) * a[2](u));
+
+                if (p < 1) {
+
+                    requestAnimationFrame(step);
+
+                } else {
+
+                    done();
+
+                }
+
+            };
+
+            step();
+
+        });
 
     }
 
@@ -745,22 +841,26 @@
     async function doorOpen() {
 
         const d = ui.door;
-        const moving = d.tape ? [d.door, d.tape] : [d.door];          // 그림 문(door.art)은 테이프가 칸 그림 안에 있다
 
-        moving.forEach((e) => e.classList.remove('closing'));
-        d.hole.classList.add('show');
-        moving.forEach((e) => e.classList.add('show'));
-        // 스킨 그림의 닫힌 문과 같은 그림이 그 자리에 겹쳐진 뒤 열린다 (바뀌는 티가 나지 않는다)
-        await wait(60);
+        if (d.art) {
 
-        if (d.tape) {
+            await doorArtRun(DOOR_ART_OPEN, 3000);
 
-            ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
+            return;
 
         }
 
+        d.door.classList.remove('closing');
+        d.tape.classList.remove('closing');
+        d.hole.classList.add('show');
+        d.tape.classList.add('show');
+        d.door.classList.add('show');
+        // 스킨 그림의 닫힌 문과 같은 그림이 그 자리에 겹쳐진 뒤 열린다 (바뀌는 티가 나지 않는다)
+        await wait(60);
+        ui.reels.forEach((r) => (r.style.visibility = 'hidden'));
         d.hole.classList.add('open');
-        moving.forEach((e) => e.classList.add('opening'));
+        d.door.classList.add('opening');
+        d.tape.classList.add('opening');
         await wait(3000);
 
     }
@@ -769,16 +869,26 @@
     async function doorClose() {
 
         const d = ui.door;
-        const moving = d.tape ? [d.door, d.tape] : [d.door];
 
-        moving.forEach((e) => e.classList.remove('opening'));
+        if (d.art) {
+
+            await doorArtRun(DOOR_ART_CLOSE, 2600);
+
+            return;
+
+        }
+
+        d.door.classList.remove('opening');
+        d.tape.classList.remove('opening');
         void d.door.offsetWidth;
-        moving.forEach((e) => e.classList.add('closing'));
+        d.door.classList.add('closing');
+        d.tape.classList.add('closing');
         setTimeout(() => d.hole.classList.remove('open'), 1300);
         await wait(2650);
         ui.reels.forEach((r) => (r.style.visibility = ''));
         d.hole.classList.remove('show');
-        moving.forEach((e) => e.classList.remove('show', 'closing'));
+        d.door.classList.remove('show', 'closing');
+        d.tape.classList.remove('show', 'closing');
 
     }
 
