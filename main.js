@@ -243,7 +243,7 @@ function showSplash() {
 
     }
 
-    splash.loadFile(path.join(__dirname, 'renderer', 'splash', 'splash.html'), { query: { t: String(t), v: app.getVersion() } });
+    splash.loadFile(path.join(__dirname, 'renderer', 'splash', 'splash.html'), { query: { t: String(t), v: showVersion(app.getVersion()) } });
     splash.once('ready-to-show', () => splash.show());
 
     // 클릭하면 건너뛰기
@@ -1704,7 +1704,7 @@ function setupIpc() {
     });
     ipcMain.on('app:version', (e) => {
 
-        e.returnValue = app.getVersion();
+        e.returnValue = showVersion(app.getVersion());
 
     });
 
@@ -2619,11 +2619,12 @@ function runYtExtract(link, plain, outFile) {
 const UPDATE_REPO = 'hp7256/coconut-mp3';
 
 
-// '0.3.10' 과 '0.3.9' 같은 버전 비교 (a 가 크면 양수)
+// 버전 비교 (a 가 크면 양수)
+//   '0.3.10' 과 '0.3.9', 날짜 버전 '26.12.03-2' 와 '26.12.3-1' 도 비교한다 (뒤의 -숫자 는 그날의 빌드 차수)
 function compareVersion(a, b) {
 
-    const pa = String(a).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
-    const pb = String(b).replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pa = String(a).replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
+    const pb = String(b).replace(/^v/i, '').split(/[.-]/).map((n) => parseInt(n, 10) || 0);
 
     for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
 
@@ -2638,6 +2639,23 @@ function compareVersion(a, b) {
     }
 
     return 0;
+
+}
+
+
+// 화면에 보일 버전: package.json 의 '26.12.3-1' → '26.12.03-1' (월 · 일은 두 자리)
+//   package.json 에는 빌드 도구가 받아 주는 꼴(앞자리 0 없음)로 적는다
+function showVersion(v) {
+
+    const m = String(v || '').replace(/^v/i, '').match(/^(\d+)\.(\d+)\.(\d+)(-\d+)?$/);
+
+    if (!m || parseInt(m[1], 10) < 20) {
+
+        return String(v || '');
+
+    }
+
+    return m[1] + '.' + m[2].padStart(2, '0') + '.' + m[3].padStart(2, '0') + (m[4] || '');
 
 }
 
@@ -2689,7 +2707,7 @@ async function checkUpdate(manual) {
     }
 
     const latest = String(rel.tag_name || '').replace(/^v/i, '');
-    const current = app.getVersion();
+    const current = showVersion(app.getVersion());
 
     if (!latest || compareVersion(latest, current) <= 0) {
 
