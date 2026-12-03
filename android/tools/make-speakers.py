@@ -54,7 +54,7 @@ def membrane(rgb, known):
         size = (max(2, w // s), max(2, h // s))
         k = cv2.resize(known, size, interpolation=cv2.INTER_AREA)
         c = cv2.resize(rgb * known[..., None], size, interpolation=cv2.INTER_AREA) / np.maximum(k, 1e-3)[..., None]
-        fixed = k > 0.999
+        fixed = k > (0.5 if s > 1 else 0.999)        # 거친 단계에서는 반 넘게 아는 칸도 둘레로 친다 (둘레가 얇아도 색이 끝까지 이어지게)
         cur = c.copy() if out is None else cv2.resize(out, size, interpolation=cv2.INTER_LINEAR)
 
         if out is None:
@@ -97,7 +97,8 @@ for name, sides in SPEAKERS.items():
         ref = np.median(rgb[metal], axis=0)
         # 그늘진 금속(둘레보다 어두운 곳)도 금속이다: 빼 버리면 메운 자리가 그 옆에서 밝게 떠 보인다
         #   다른 칸의 테두리 · 나사처럼 확 다른 것만 뺀다
-        metal &= np.abs(cv2.GaussianBlur(rgb, (0, 0), 3) - ref).max(axis=2) < 62
+        odd = np.abs(cv2.GaussianBlur(rgb, (0, 0), 3) - ref).max(axis=2) >= 62
+        metal &= ~odd
         clipx, clipy = XCLIP[name][side], CLIP[name]
         metal[:, :max(0, clipx[0] - x0)] = False
         metal[:, max(0, clipx[1] - x0):] = False
@@ -105,13 +106,20 @@ for name, sides in SPEAKERS.items():
         metal[max(0, clipy[1] - y0):] = False
         metal = cv2.erode(metal.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
 
-        # 몸체 가장자리 띠 (가장자리에서 30px 까지 서서히)
+        # 몸체 가장자리 띠 (모서리 그늘이 있는 15px 까지)
         ex = EDGE[name][side] - x0
         xs = np.arange(w, dtype=np.float32)
-        ez = np.clip(1 - (np.abs(xs - ex) - 12) / 18, 0, 1)
+        ez = np.clip(1 - (np.abs(xs - ex) - 9) / 6, 0, 1)
         ez = (ez * ez * (3 - 2 * ez))[None, :]
         body = (crop[..., 3] > 250) & ~hole
-        known = metal | (body & (ez > 0.02))
+
+        # 몸체 가장자리 옆의 나사: 메울 색을 읽을 때 빼고(나사 색이 번져 얼룩이 진다), 조각으로 덮지도 않는다
+        screw = odd & body & (np.abs(xs - ex) > 14)[None, :]
+        screw = cv2.dilate(screw.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        body &= ~screw
+        # 금속판 색만 읽는다 (가장자리 모서리의 어두운 그늘까지 읽으면 메운 자리 전체가 어둡게 물든다)
+        #   나사 · 옆 칸 테두리 둘레 8px 도 뺀다 (흐리게 읽을 때 그 어두운 색이 섞여 들어온다)
+        known = metal & ~(cv2.dilate(odd.astype(np.uint8), np.ones((17, 17), np.uint8)) > 0)
 
         # 1. 바탕 밝기: 둘레 금속의 색을 매끄럽게 이어 채운다 (어디서도 경계가 지지 않는다)
         base = membrane(cv2.GaussianBlur(rgb, (0, 0), 4), known.astype(np.float32))
@@ -132,8 +140,11 @@ for name, sides in SPEAKERS.items():
                 continue
 
             t0, b0 = ys[0], ys[-1]
-            top = rgb[max(0, t0 - 7):max(1, t0 - 2), x][body[max(0, t0 - 7):max(1, t0 - 2), x]]
-            bot = rgb[min(h - 1, b0 + 3):min(h, b0 + 8), x][body[min(h - 1, b0 + 3):min(h, b0 + 8), x]]
+            # 구멍 바로 위 · 아래에서 가까운 몸체 색 5px (나사는 건너뛴다)
+            ta = np.where(body[max(0, t0 - 40):max(1, t0 - 2), x])[0] + max(0, t0 - 40)
+            ba = np.where(body[min(h - 1, b0 + 3):min(h, b0 + 41), x])[0] + min(h - 1, b0 + 3)
+            top = rgb[ta[-5:], x]
+            bot = rgb[ba[:5], x]
 
             if not len(top) and not len(bot):
 
@@ -147,18 +158,27 @@ for name, sides in SPEAKERS.items():
         vert = cv2.GaussianBlur(vert, (0, 0), sigmaX=0.8, sigmaY=3)
         base = base * (1 - ez[..., None]) + vert * ez[..., None]
 
-        # 2. 가로 결: 둘레 금속의 줄무늬(줄마다의 밝기 차이)를 그대로 이어 넣는다
+        # 2. 가로 결: 둘레 금속판의 진짜 결(잔무늬)을 줄 단위로 가져다 메운 자리에 이어 붙인다
+        #   금속이 넉넉한 줄은 그 줄의 결을, 스피커에 가려 금속이 거의 없는 줄은 가까운 다른 줄의 결을 빌려 쓴다
+        clean = known & (cv2.erode(known.astype(np.uint8), np.ones((1, 9), np.uint8)) > 0)
         detail = lum - cv2.GaussianBlur(lum, (0, 0), 4)
-        row = np.zeros(h, np.float32)                                    # 줄마다의 결 (그 줄 금속의 가운데 값)
+        lim = 2.5 * 1.48 * np.median(np.abs(detail[clean] - np.median(detail[clean])))
+        # 점점이 튀는 줄(그림 압축 자국)은 빌려 쓰지 않는다
+        rough = np.array([np.abs(np.diff(detail[y][clean[y]])).mean() if clean[y].sum() >= 60 else 1e9 for y in range(h)])
+        calm = rough < 1.6 * np.median(rough[rough < 1e9])
+        good = np.where(calm)[0]
+        grain = np.zeros((h, w), np.float32)
 
         for y in range(h):
 
-            if metal[y].sum() >= 40:
+            gy = y if calm[y] else good[(y * 3) % len(good)]
+            strip = np.clip(detail[gy][clean[gy]], -lim, lim)
+            n = len(strip)
+            idx = (np.arange(w) + int(rng.integers(0, n))) % (2 * n)             # 거울처럼 접어 가며 이어 붙인다
+            idx = np.where(idx < n, idx, 2 * n - 1 - idx)
+            grain[y] = strip[idx]
 
-                row[y] = np.clip(np.median(detail[y][metal[y]]), -9, 9)
-
-        grain = np.repeat(row[:, None], w, axis=1)
-        grain += cv2.GaussianBlur(rng.normal(0, 1, (h, w)).astype(np.float32), (0, 0), sigmaX=14, sigmaY=0.6) * 9      # 짧은 가로 결
+        grain = cv2.GaussianBlur(grain, (0, 0), sigmaX=1.5, sigmaY=0.6)
         fill = base + grain[..., None]
 
         # 스피커 (링 바깥 PAD 까지, 가장자리는 흐리게)
@@ -193,6 +213,7 @@ for name, sides in SPEAKERS.items():
         hardy = ((ys >= top) & (ys < bottom)).astype(np.float32)
         hardx = ((xs2 >= left) & (xs2 < right)).astype(np.float32)
         al = np.maximum(al * fy[:, None] * fx[None, :], ringm * hardy[:, None] * hardx[None, :])
+        al *= 1 - cv2.GaussianBlur(screw.astype(np.float32), (0, 0), 1.5)
         bg[..., 3] = crop[..., 3] * al
         gx0, gy0 = max(0, int(cx - hx - 14) - x0), max(0, int(hcy - hy - 14) - y0)
         gx1, gy1 = int(cx + hx + 15) - x0, int(hcy + hy + 15) - y0
