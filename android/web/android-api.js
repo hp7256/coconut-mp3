@@ -583,6 +583,101 @@
     setTimeout(lpPrep, 4000);
 
 
+    // -----------------------------------------------------------
+    // 가로 화면 스피커: 화면에 꽉 채우면 몸체 그림이 옆으로 늘어나는데, 스피커는 원래 모양(원)으로 보이게 한다
+    //   스피커 자리를 금속판 조각으로 덮고(몸체와 함께 늘어남), 그 위에 떼어 낸 스피커 그림을 늘어난 만큼 되돌려 그린다
+    //   그림 · 자리 값은 android/tools/make-speakers.py 가 만든다
+    // -----------------------------------------------------------
+
+    const SPEAKERS = {
+        skin1: [[4, 426, 425, 459], [1187, 432, 425, 451]],
+        skin2: [[23, 419, 395, 395], [1151, 420, 387, 395]]
+    };
+
+
+    function speakers() {
+
+        const stage = document.getElementById('stage');
+        const body = stage && stage.querySelector('img.skin');
+        const m = body && (body.getAttribute('src') || '').match(/skins\/(skin[12])\//);
+
+        if (!m || stage.querySelector('.spk')) {
+
+            return;
+
+        }
+
+        const next = document.createComment('spk');        // 몸체 그림 바로 위 (다른 부품들보다 아래)
+
+        stage.insertBefore(next, body.nextSibling);
+        const cones = stage.querySelectorAll('.cone');
+
+        SPEAKERS[m[1]].forEach((b, i) => {
+
+            const side = i ? 'R' : 'L';
+            const bg = document.createElement('img');
+            const wrap = document.createElement('div');
+            const pic = document.createElement('img');
+
+            bg.className = 'spkbg';
+            bg.src = 'skins/land/' + m[1] + '-bg' + side + '.webp';
+            wrap.className = 'spk';
+            pic.src = 'skins/land/' + m[1] + '-spk' + side + '.webp';
+            wrap.appendChild(pic);
+
+            for (const el of [bg, wrap]) {
+
+                el.style.left = b[0] + 'px';
+                el.style.top = b[1] + 'px';
+                el.style.width = b[2] + 'px';
+                el.style.height = b[3] + 'px';
+                stage.insertBefore(el, next);
+
+            }
+
+            // 울리는 콘(가운데)도 스피커와 함께 원래 모양으로
+            const cone = cones[i];
+
+            if (cone) {
+
+                cone.style.left = (parseFloat(cone.style.left) - b[0]) + 'px';
+                cone.style.top = (parseFloat(cone.style.top) - b[1]) + 'px';
+                wrap.appendChild(cone);
+
+            }
+
+        });
+
+    }
+
+
+    // 화면을 새로 만들 때마다 (스킨 바꾸기 · 휴대폰 돌리기) 다시 붙인다
+    function watchStage() {
+
+        const stage = document.getElementById('stage');
+
+        if (!stage) {
+
+            return;
+
+        }
+
+        new MutationObserver(speakers).observe(stage, { childList: true });
+        speakers();
+
+    }
+
+    if (document.readyState === 'loading') {
+
+        document.addEventListener('DOMContentLoaded', watchStage);
+
+    } else {
+
+        watchStage();
+
+    }
+
+
     // 그림 미리 받아 두기 (처음 누를 때 깜빡이지 않게)
     for (const f of ['skins/p1/turntable0.webp', 'skins/p1/' + ARM.img, 'skins/p2/door-back.png', 'skins/p2/door-frame.png', 'skins/p2/door-tape.png', 'skins/p2/door-glass.png', 'skins/p2/door-edge.png']) {
 
