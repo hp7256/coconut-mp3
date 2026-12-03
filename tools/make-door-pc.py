@@ -5,8 +5,8 @@
 from PIL import Image
 
 OUT = 'renderer/skins/skin1/'
-W, H = 374, 185                      # skins.js 의 door.box 크기
-TAPE = (311, 131)                    # skins.js 의 door.tape 크기
+W, H = 388, 185                      # skins.js 의 door.box 크기
+TAPE = (323, 131)                    # skins.js 의 door.tape 크기
 
 Image.open('tools/deck-frame-android.webp').convert('RGBA').resize((W, H), Image.LANCZOS).save(OUT + 'door-frame.png')
 Image.open('tools/deck-back-android.webp').convert('RGB').resize((W, H), Image.LANCZOS).save(OUT + 'door-back.png')
