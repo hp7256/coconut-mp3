@@ -1295,6 +1295,10 @@ function localUrl(file) {
 }
 
 
+// 목록에 넣을 수 있는 음악 파일 (재생은 Chromium 이 직접 푼다)
+const AUDIO_FILE = /\.(mp3|wav|flac|ogg|m4a)$/i;
+
+
 function listMp3(dir, out) {
 
     let entries = [];
@@ -1317,7 +1321,7 @@ function listMp3(dir, out) {
 
             listMp3(full, out);
 
-        } else if (/\.mp3$/i.test(e.name)) {
+        } else if (AUDIO_FILE.test(e.name)) {
 
             out.push({ name: e.name, url: localUrl(full), path: full, type: 'MP3' });
 
@@ -1719,9 +1723,9 @@ function setupIpc() {
     ipcMain.handle('files:open', async () => {
 
         const r = await pickPath(false, {
-            title: 'MP3 파일 추가',
+            title: '음악 파일 추가',
             properties: ['openFile', 'multiSelections'],
-            filters: [{ name: 'MP3', extensions: ['mp3'] }]
+            filters: [{ name: '음악 (mp3, wav, flac, ogg, m4a)', extensions: ['mp3', 'wav', 'flac', 'ogg', 'm4a'] }]
         });
 
         if (r.canceled) {
@@ -1920,7 +1924,7 @@ function setupIpc() {
 
                 listMp3(p, out);
 
-            } else if (/\.mp3$/i.test(p)) {
+            } else if (AUDIO_FILE.test(p)) {
 
                 out.push({ name: path.basename(p), url: localUrl(p), path: p, type: 'MP3' });
 
