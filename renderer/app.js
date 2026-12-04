@@ -1226,7 +1226,7 @@
 
             } else {
 
-                toast('MP3 파일, 폴더, 재생목록(m3u8)만 넣을 수 있습니다', 4000);
+                toast('음악 파일(mp3 · wav · flac · ogg · m4a), 폴더, 재생목록(m3u8)만 넣을 수 있습니다', 4000);
 
             }
 
@@ -2845,6 +2845,22 @@
     // 재생목록
     // -----------------------------------------------------------
 
+    // 목록 꼬리표: 파일 끝 이름 (MP3, WAV, FLAC ...). 모르면 MP3
+    function fileTag(name) {
+
+        const m = /\.(mp3|wav|flac|ogg|m4a|aac|opus)$/i.exec(name || '');
+
+        if (m) {
+
+            return m[1].toUpperCase();
+
+        }
+
+        return 'MP3';
+
+    }
+
+
     function probeDuration(t) {
 
         if (t.type !== 'MP3' || t.len) {
@@ -3569,7 +3585,7 @@
         const chunks = [];
         const st = state.mode === 'radio' ? currentStation() : null;
         const t = state.files[state.current];
-        const label = st ? st.name : (state.mode !== 'radio' && t ? t.name.replace(/\.mp3$/i, '') : '');
+        const label = st ? st.name : (state.mode !== 'radio' && t ? t.name.replace(/\.(mp3|wav|flac|ogg|m4a|aac|opus)$/i, '') : '');
 
         recorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 192000 });
         recorder.startedAt = Date.now();
@@ -5404,7 +5420,7 @@
                 + '<span class="mono" style="width:' + Math.round(font * 1.5) + 'px">' + ('0' + (i + 1)).slice(-2) + '</span>'
                 + '<span class="nm"></span>'
                 + '<span class="mono">' + (t.len ? fmt(t.len) : '--:--') + '</span>'
-                + '<span class="tag">' + (t.type === 'YT' ? linkTag(t.link) : 'MP3') + '</span>';
+                + '<span class="tag">' + (t.type === 'YT' ? linkTag(t.link) : fileTag(t.name)) + '</span>';
             b.children[2].textContent = t.name;
             b.draggable = true;
 
