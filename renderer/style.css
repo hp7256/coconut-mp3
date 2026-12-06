@@ -454,5 +454,5 @@ input.yt.onfield,input.yt.onfield.filled{background:transparent}
 .dedication.show{opacity:1;pointer-events:auto}
 .dd-card{max-width:90vw;padding:34px 64px 26px;border-radius:26px;text-align:center;background:linear-gradient(180deg,#fdf8ef 0%,#f6ead6 100%);box-shadow:0 10px 40px rgba(60,35,15,.35),0 0 0 1px rgba(150,110,60,.15);transform:translateY(8px) scale(.97);transition:transform .45s ease}
 .dedication.show .dd-card{transform:none}
-.dd-title{font-family:'Nanum Myeongjo','나눔명조','Noto Serif KR','Batang','바탕',serif;font-weight:700;font-size:32px;letter-spacing:2px;color:#4a2e1c;white-space:nowrap}
+.dd-title{font-family:'Gowun Batang','Batang','바탕',serif;font-weight:700;font-size:32px;letter-spacing:2px;color:#4a2e1c;white-space:nowrap}
 .dd-by{margin-top:18px;font-family:'Malgun Gothic','맑은 고딕',sans-serif;font-size:12px;color:#a08a76}
