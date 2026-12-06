@@ -5356,7 +5356,63 @@
 
     });
 
+    // 헌사 카드 (Ctrl + Shift + J): 가운데에 잠깐 띄우고, 누르거나 6초 지나면 사라진다
+    let dedicationBox = null;
+    let dedicationTimer = null;
+
+    function hideDedication() {
+
+        clearTimeout(dedicationTimer);
+
+        if (dedicationBox) {
+
+            dedicationBox.classList.remove('show');
+
+        }
+
+    }
+
+
+    function showDedication() {
+
+        if (!dedicationBox) {
+
+            dedicationBox = document.createElement('div');
+            dedicationBox.className = 'dedication';
+            dedicationBox.innerHTML = '<div class="dd-card">'
+                + '<div class="dd-title">사랑하는 딸 시우와 예은이를 생각하며</div>'
+                + '<div class="dd-by">— 데코데스크 · PalmtreeSoft</div>'
+                + '</div>';
+            dedicationBox.addEventListener('pointerdown', hideDedication);
+            document.body.appendChild(dedicationBox);
+
+        }
+
+        if (dedicationBox.classList.contains('show')) {
+
+            hideDedication();
+
+            return;
+
+        }
+
+        dedicationBox.classList.add('show');
+        clearTimeout(dedicationTimer);
+        dedicationTimer = setTimeout(hideDedication, 6000);
+
+    }
+
+
     window.addEventListener('keydown', (e) => {
+
+        if (e.ctrlKey && e.shiftKey && (e.key === 'j' || e.key === 'J')) {
+
+            e.preventDefault();
+            showDedication();
+
+            return;
+
+        }
 
         // 파일 고르기 창이 떠 있으면 재생 단축키를 쓰지 않는다
         if (document.querySelector('.pk-back:not(.hidden)')) {
