@@ -5381,7 +5381,7 @@
             dedicationBox.className = 'dedication';
             dedicationBox.innerHTML = '<div class="dd-card">'
                 + '<div class="dd-title">사랑하는 딸 시우와 예은이를 생각하며</div>'
-                + '<div class="dd-by">— 데코데스크 · PalmtreeSoft</div>'
+                + '<div class="dd-by">— cocoNut MP3 · PalmtreeSoft</div>'
                 + '</div>';
             dedicationBox.addEventListener('pointerdown', hideDedication);
             document.body.appendChild(dedicationBox);
