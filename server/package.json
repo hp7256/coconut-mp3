@@ -1,8 +1,0 @@
-{
-    "name": "coconut-stats",
-    "private": true,
-    "description": "cocoNut MP3 설치 집계 서버 (Cloudflare Workers + D1)",
-    "devDependencies": {
-        "wrangler": "4.171.0"
-    }
-}

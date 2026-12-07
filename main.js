@@ -2680,13 +2680,13 @@ function plainNotes(md) {
 
 
 // ---------------------------------------------------------------
-// 설치 집계: 하루 한 번 "기기 번호, 버전, 윈도우 종류" 만 보낸다
-// 기기 번호는 처음 켤 때 만든 무작위 번호 (개인정보 없음)
-// 오른쪽 메뉴 "사용 통계 보내기" 를 끄면 보내지 않는다
-// STATS_URL 이 비어 있으면 아무것도 하지 않는다
+// 설치 집계: GitHub 의 "받은 횟수" 로 센다 (보내는 내용 없음)
+//   처음 켤 때 한 번 install.txt, 하루 한 번 daily.txt 를 받는다
+//   숫자는 stats 릴리스 설명에 날마다 표로 정리된다 (.github/workflows/stats.yml)
+// 오른쪽 메뉴 "사용 통계 보내기" 를 끄면 받지 않는다
 // ---------------------------------------------------------------
 
-const STATS_URL = '';
+const STATS_BASE = 'https://github.com/' + UPDATE_REPO + '/releases/download/stats/';
 
 
 function statsDay() {
@@ -2696,49 +2696,54 @@ function statsDay() {
 }
 
 
+async function statsHit(name) {
+
+    try {
+
+        const res = await net.fetch(STATS_BASE + name, { headers: { 'User-Agent': 'cocoNut-MP3' } });
+
+        await res.arrayBuffer();
+
+        return res.ok;
+
+    } catch (e) {
+
+        // 인터넷이 없으면 다음에 다시
+
+        return false;
+
+    }
+
+}
+
+
 async function sendStats() {
 
-    if (!STATS_URL || settings.statsOff) {
+    if (settings.statsOff) {
 
         return;
+
+    }
+
+    if (!settings.statsInstalled) {
+
+        if (await statsHit('install.txt')) {
+
+            saveSettings({ statsInstalled: true });
+
+        }
 
     }
 
     const day = statsDay();
 
-    if (settings.statsDay === day) {
+    if (settings.statsDay !== day) {
 
-        return;
-
-    }
-
-    if (!/^[0-9a-f]{32}$/.test(settings.statsId || '')) {
-
-        saveSettings({ statsId: require('crypto').randomBytes(16).toString('hex') });
-
-    }
-
-    try {
-
-        const res = await net.fetch(STATS_URL + '/v1/ping', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'User-Agent': 'cocoNut-MP3' },
-            body: JSON.stringify({
-                id: settings.statsId,
-                ver: showVersion(app.getVersion()),
-                os: process.platform + '-' + process.arch + ' ' + os.release()
-            })
-        });
-
-        if (res.ok) {
+        if (await statsHit('daily.txt')) {
 
             saveSettings({ statsDay: day });
 
         }
-
-    } catch (e) {
-
-        // 인터넷이 없으면 다음에 다시 보낸다
 
     }
 

@@ -1,0 +1,93 @@
+# 사용 집계 (설치 수 · 하루 켠 기기 수)
+#
+# PC 프로그램은 처음 켤 때 stats 릴리스의 install.txt 를, 날마다 한 번 daily.txt 를 받는다.
+# GitHub 가 파일마다 받은 횟수를 세어 두므로, 그 숫자가 곧 설치 수 · 켠 기기 수다.
+# 이 작업은 매일 한국 시간 0시 10분에 숫자를 history.csv 에 적고, stats 릴리스 설명에 표로 보여 준다.
+
+name: stats
+
+on:
+    push:
+        branches:
+            - main
+        paths:
+            - '.github/workflows/stats.yml'
+
+    schedule:
+        - cron: '10 15 * * *'
+
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    record:
+        runs-on: ubuntu-latest
+
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+
+        steps:
+            - name: stats 릴리스 (없으면 만들기)
+              run: |
+                  if ! gh release view stats > /dev/null 2>&1; then
+
+                      echo ok > install.txt
+                      echo ok > daily.txt
+                      printf 'day,installs,daily\n' > history.csv
+                      gh release create stats install.txt daily.txt history.csv --prerelease --target main \
+                          --title "cocoNut MP3 사용 집계 (지우지 마세요)" \
+                          --notes "집계를 시작했습니다. 내일부터 숫자가 쌓입니다."
+
+                  fi
+
+            - name: 오늘 숫자 적기
+              run: |
+                  # 어제(한국 날짜) 하루치를 적는다
+                  DAY=$(TZ=Asia/Seoul date -d 'yesterday' +%F)
+
+                  if [ "${{ github.event_name }}" != "schedule" ]; then
+
+                      DAY=$(TZ=Asia/Seoul date +%F)
+
+                  fi
+
+                  gh release download stats -p history.csv --clobber
+                  INST=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '.assets[] | select(.name == "install.txt") | .download_count')
+                  DAILY=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '.assets[] | select(.name == "daily.txt") | .download_count')
+
+                  # 같은 날짜 줄이 있으면 새 숫자로 바꾼다
+                  grep -v "^$DAY," history.csv > h.tmp || true
+                  echo "$DAY,$INST,$DAILY" >> h.tmp
+                  (head -1 h.tmp; tail -n +2 h.tmp | sort) > history.csv
+                  cat history.csv
+
+                  # 누적 숫자 → 하루치 숫자로 바꿔 표 만들기
+                  node -e "
+                      const rows = require('fs').readFileSync('history.csv', 'utf8').trim().split('\n').slice(1).map((l) => l.split(','));
+                      let out = '## cocoNut MP3 사용 집계 (PC)\n\n';
+                      const last = rows[rows.length - 1];
+
+                      out += '**전체 설치: ' + last[1] + ' 대**  (' + last[0] + ' 기준, 한국 날짜)\n\n';
+                      out += '| 날짜 | 새 설치 | 켠 기기 |\n|---|---:|---:|\n';
+
+                      const lines = [];
+
+                      for (let i = 0; i < rows.length; i++) {
+
+                          const pi = i > 0 ? +rows[i - 1][1] : 0;
+                          const pd = i > 0 ? +rows[i - 1][2] : 0;
+
+                          lines.push('| ' + rows[i][0] + ' | ' + (rows[i][1] - pi) + ' | ' + (rows[i][2] - pd) + ' |');
+
+                      }
+
+                      out += lines.reverse().slice(0, 60).join('\n');
+                      out += '\n\n이 릴리스의 파일은 프로그램이 숫자를 세려고 받아 가는 것입니다. 지우지 마세요.\n';
+                      require('fs').writeFileSync('notes.md', out);
+                  "
+
+                  gh release upload stats history.csv --clobber
+                  gh release edit stats --notes-file notes.md
