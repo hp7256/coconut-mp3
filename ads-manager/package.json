@@ -1,0 +1,34 @@
+{
+    "name": "coconut-ads-manager",
+    "productName": "cocoNut AdManager",
+    "version": "26.12.7-1",
+    "description": "cocoNut MP3 곡 사이 광고 등록 프로그램",
+    "main": "main.js",
+    "author": "PalmtreeSoft",
+    "private": true,
+    "devDependencies": {
+        "electron": "39.8.10",
+        "electron-builder": "25.1.8",
+        "pe-library": "^1.0.1",
+        "resedit": "^2.0.3"
+    },
+    "build": {
+        "appId": "com.palmtreesoft.coconut.ads",
+        "productName": "cocoNut AdManager",
+        "files": [
+            "main.js",
+            "ads-admin.js",
+            "preload.js",
+            "renderer/**/*"
+        ],
+        "directories": {
+            "buildResources": "build",
+            "output": "dist"
+        },
+        "win": {
+            "target": "portable",
+            "icon": "build/icon.ico"
+        },
+        "afterPack": "build/afterPack.js"
+    }
+}

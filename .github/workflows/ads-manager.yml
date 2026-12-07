@@ -1,0 +1,80 @@
+# cocoNut 광고 등록 프로그램 빌드 · 릴리스
+# main 에 올라온 ads-manager/package.json 버전의 릴리스(ads-manager-v26.12.07-1 같은)가 아직 없으면
+# 32비트 exe 를 빌드하고 ffmpeg 와 함께 zip 으로 묶어 릴리스를 만든다.
+# 이 릴리스는 "최신(latest)" 으로 표시하지 않는다 (cocoNut MP3 자동 업데이트가 헷갈리지 않도록).
+
+name: ads-manager
+
+on:
+    push:
+        branches:
+            - main
+        paths:
+            - 'ads-manager/**'
+            - '.github/workflows/ads-manager.yml'
+
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+
+        defaults:
+            run:
+                working-directory: ads-manager
+
+        env:
+            GH_TOKEN: ${{ github.token }}
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+
+            - name: 버전 확인 (이미 릴리스가 있으면 건너뜀)
+              id: ver
+              run: |
+                  VER=$(node -p "const v = require('./package.json').version; const m = v.match(/^(\\d+)\\.(\\d+)\\.(\\d+)(-\\d+)?$/); m ? m[1] + '.' + m[2].padStart(2, '0') + '.' + m[3].padStart(2, '0') + (m[4] || '') : v")
+                  echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+                  if gh release view "ads-manager-v$VER" > /dev/null 2>&1; then
+
+                      echo "ads-manager-v$VER 릴리스가 이미 있습니다. 건너뜁니다."
+                      echo "skip=1" >> "$GITHUB_OUTPUT"
+
+                  else
+
+                      echo "skip=0" >> "$GITHUB_OUTPUT"
+
+                  fi
+
+            - name: 패키지 설치
+              if: steps.ver.outputs.skip == '0'
+              run: npm install --no-audit --no-fund
+
+            - name: 32비트 exe 빌드
+              if: steps.ver.outputs.skip == '0'
+              run: npx electron-builder --win portable --ia32 -c.win.signAndEditExecutable=false -c.portable.artifactName=cocoNut-AdManager.exe --publish never
+
+            - name: ffmpeg (32비트) 받아 zip 묶기
+              if: steps.ver.outputs.skip == '0'
+              run: |
+                  mkdir -p pkg/bin
+                  curl -fsSL -o ff.zip https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win32-gpl.zip
+                  unzip -j -o ff.zip '*/bin/ffmpeg.exe' -d pkg/bin
+                  cp dist/cocoNut-AdManager.exe pkg/
+                  cd pkg
+                  zip -qr ../cocoNut-AdManager.zip .
+                  ls -la ..
+
+            - name: 릴리스 올리기
+              if: steps.ver.outputs.skip == '0'
+              run: |
+                  VER=${{ steps.ver.outputs.ver }}
+                  printf '## cocoNut 광고 등록 %s\n\ncocoNut MP3 의 곡 사이 광고를 올리고 고치는 주인 전용 프로그램입니다.\n\n**받는 법:** 아래 `cocoNut-AdManager.zip` 을 받아 원하는 폴더에 압축을 풀고 `cocoNut-AdManager.exe` 를 실행하세요. (`bin/ffmpeg.exe` 는 소리 파일을 mp3 로 바꿀 때 씁니다.)\n\n처음 한 번 GitHub 연결 안내가 나옵니다. 어느 화면에서나 F1 을 누르면 그 화면의 설명이 열립니다.\n' "$VER" > notes.md
+                  gh release create "ads-manager-v$VER" cocoNut-AdManager.zip --latest=false --title "cocoNut 광고 등록 $VER" --notes-file notes.md --target "$GITHUB_SHA"
