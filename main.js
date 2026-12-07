@@ -2060,6 +2060,7 @@ function setupIpc() {
             { label: '새 버전 확인...', click: () => checkUpdate(true) },
             { label: 'yt-dlp 업데이트', click: () => updateYtdlp(true) },
             { label: '문제 기록(log.txt) 열기', click: () => shell.openPath(path.join(app.getPath('userData'), 'log.txt')) },
+            { label: '사용 통계 보내기 (설치 수 집계)', type: 'checkbox', checked: !settings.statsOff, click: (m) => saveSettings({ statsOff: !m.checked }) },
             { type: 'separator' },
             { label: '항상 위에 표시', type: 'checkbox', checked: win.isAlwaysOnTop(), click: (m) => win.setAlwaysOnTop(m.checked) },
             { label: isMaximized() ? '원래 크기로' : '최대 크기로', click: () => toggleMaximize() },
@@ -2674,6 +2675,72 @@ function plainNotes(md) {
         .join('\n')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
+
+}
+
+
+// ---------------------------------------------------------------
+// 설치 집계: 하루 한 번 "기기 번호, 버전, 윈도우 종류" 만 보낸다
+// 기기 번호는 처음 켤 때 만든 무작위 번호 (개인정보 없음)
+// 오른쪽 메뉴 "사용 통계 보내기" 를 끄면 보내지 않는다
+// STATS_URL 이 비어 있으면 아무것도 하지 않는다
+// ---------------------------------------------------------------
+
+const STATS_URL = '';
+
+
+function statsDay() {
+
+    return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+
+}
+
+
+async function sendStats() {
+
+    if (!STATS_URL || settings.statsOff) {
+
+        return;
+
+    }
+
+    const day = statsDay();
+
+    if (settings.statsDay === day) {
+
+        return;
+
+    }
+
+    if (!/^[0-9a-f]{32}$/.test(settings.statsId || '')) {
+
+        saveSettings({ statsId: require('crypto').randomBytes(16).toString('hex') });
+
+    }
+
+    try {
+
+        const res = await net.fetch(STATS_URL + '/v1/ping', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'User-Agent': 'cocoNut-MP3' },
+            body: JSON.stringify({
+                id: settings.statsId,
+                ver: showVersion(app.getVersion()),
+                os: process.platform + '-' + process.arch + ' ' + os.release()
+            })
+        });
+
+        if (res.ok) {
+
+            saveSettings({ statsDay: day });
+
+        }
+
+    } catch (e) {
+
+        // 인터넷이 없으면 다음에 다시 보낸다
+
+    }
 
 }
 
@@ -3302,8 +3369,12 @@ app.whenReady().then(() => {
         unblockFolder();
         checkUpdate(false);
         updateYtdlp(false);
+        sendStats();
 
     }, 8000);
+
+    // 켜 둔 채로 날짜가 바뀌어도 하루 한 번 보내도록 (6시간마다 확인)
+    setInterval(sendStats, 6 * 3600 * 1000);
 
 });
 
