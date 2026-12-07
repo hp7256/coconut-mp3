@@ -12,6 +12,7 @@ on:
             - main
         paths:
             - '.github/workflows/stats.yml'
+            - 'ads/ads.json'
 
     schedule:
         - cron: '10 15 * * *'
@@ -30,6 +31,8 @@ jobs:
             GH_REPO: ${{ github.repository }}
 
         steps:
+            - uses: actions/checkout@v4
+
             - name: stats 릴리스 (없으면 만들기)
               run: |
                   if ! gh release view stats > /dev/null 2>&1; then
@@ -42,6 +45,28 @@ jobs:
                           --notes "집계를 시작했습니다. 내일부터 숫자가 쌓입니다."
 
                   fi
+
+            - name: 광고마다 집계 파일 (없으면 만들기)
+              run: |
+                  echo ok > ok.txt
+                  HAVE=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '[.assets[].name] | join(" ")')
+
+                  for ID in $(node -e "const a = require('./ads/ads.json').ads || []; console.log(a.map((x) => x.id).filter((x) => /^[a-z0-9-]{1,30}$/.test(x)).join(' '))"); do
+
+                      for KIND in play click; do
+
+                          NAME="ad-$ID-$KIND.txt"
+
+                          if ! echo " $HAVE " | grep -q " $NAME "; then
+
+                              cp ok.txt "$NAME"
+                              gh release upload stats "$NAME"
+
+                          fi
+
+                      done
+
+                  done
 
             - name: 오늘 숫자 적기
               run: |
@@ -64,6 +89,8 @@ jobs:
                   (head -1 h.tmp; tail -n +2 h.tmp | sort) > history.csv
                   cat history.csv
 
+                  gh api "repos/$GH_REPO/releases/tags/stats" --jq '.assets' > assets.json
+
                   # 누적 숫자 → 하루치 숫자로 바꿔 표 만들기
                   node -e "
                       const rows = require('fs').readFileSync('history.csv', 'utf8').trim().split('\n').slice(1).map((l) => l.split(','));
@@ -85,6 +112,29 @@ jobs:
                       }
 
                       out += lines.reverse().slice(0, 60).join('\n');
+
+                      const assets = JSON.parse(require('fs').readFileSync('assets.json', 'utf8'));
+                      const ads = {};
+
+                      for (const a of assets) {
+
+                          const m = /^ad-(.+)-(play|click)\.txt$/.exec(a.name);
+
+                          if (m) {
+
+                              ads[m[1]] = ads[m[1]] || { play: 0, click: 0 };
+                              ads[m[1]][m[2]] = a.download_count;
+
+                          }
+
+                      }
+
+                      if (Object.keys(ads).length) {
+
+                          out += '\n\n### 광고 (누적)\n\n| 광고 | 틀린 횟수 | 누른 횟수 |\n|---|---:|---:|\n';
+                          out += Object.keys(ads).map((k) => '| ' + k + ' | ' + ads[k].play + ' | ' + ads[k].click + ' |').join('\n');
+
+                      }
                       out += '\n\n이 릴리스의 파일은 프로그램이 숫자를 세려고 받아 가는 것입니다. 지우지 마세요.\n';
                       require('fs').writeFileSync('notes.md', out);
                   "

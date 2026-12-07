@@ -1895,6 +1895,39 @@ function setupIpc() {
 
     });
 
+    // 곡 사이 광고
+    ipcMain.handle('ads:get', () => adsData);
+
+    ipcMain.on('ads:played', (e, id) => {
+
+        if (AD_ID.test(id || '') && !settings.statsOff) {
+
+            statsHit('ad-' + id + '-play.txt');
+
+        }
+
+    });
+
+    ipcMain.on('ads:open', (e, id) => {
+
+        const a = adsData.ads.find((x) => x.id === id);
+
+        if (!a || !a.link) {
+
+            return;
+
+        }
+
+        if (!settings.statsOff) {
+
+            statsHit('ad-' + id + '-click.txt');
+
+        }
+
+        shell.openExternal(a.link);
+
+    });
+
     ipcMain.handle('cover:get', () => {
 
         return settings.cover && fs.existsSync(settings.cover) ? localUrl(settings.cover) : null;
@@ -2750,6 +2783,163 @@ async function sendStats() {
 }
 
 
+// ---------------------------------------------------------------
+// 곡 사이 광고
+//   광고 목록: 저장소 main 의 ads/ads.json (광고 소리 · 그림도 ads/ 폴더)
+//   켤 때와 6시간마다 목록을 받고, 소리 · 그림은 미리 받아 둔다 (userData/ads)
+//   목록이 없거나 비었거나 인터넷이 없으면 광고 없이 지금처럼 재생
+//   틀린 횟수 · 누른 횟수는 stats 릴리스의 ad-<id>-play.txt · ad-<id>-click.txt 받은 횟수
+// ---------------------------------------------------------------
+
+const ADS_BASE = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/ads/';
+const AD_ID = /^[a-z0-9-]{1,30}$/;
+const AD_FILE = /^[A-Za-z0-9._-]{1,80}$/;
+let adsData = { every: 3, gapMin: 30, ads: [] };
+
+
+function adsDir() {
+
+    return path.join(app.getPath('userData'), 'ads');
+
+}
+
+
+async function adFile(name) {
+
+    const file = path.join(adsDir(), name);
+
+    if (fs.existsSync(file) && fs.statSync(file).size > 0) {
+
+        return file;
+
+    }
+
+    const res = await net.fetch(ADS_BASE + encodeURIComponent(name), { headers: { 'User-Agent': 'cocoNut-MP3' } });
+
+    if (!res.ok) {
+
+        throw new Error('HTTP ' + res.status);
+
+    }
+
+    const buf = Buffer.from(await res.arrayBuffer());
+
+    fs.mkdirSync(adsDir(), { recursive: true });
+    fs.writeFileSync(file + '.part', buf);
+    fs.renameSync(file + '.part', file);
+
+    return file;
+
+}
+
+
+async function loadAds() {
+
+    let list = null;
+
+    try {
+
+        const res = await net.fetch(ADS_BASE + 'ads.json?t=' + Date.now(), { headers: { 'User-Agent': 'cocoNut-MP3', 'Cache-Control': 'no-cache' } });
+
+        if (!res.ok) {
+
+            return;
+
+        }
+
+        list = await res.json();
+
+    } catch (e) {
+
+        // 목록을 못 받으면 지난번 목록을 그대로 쓴다
+
+        return;
+
+    }
+
+    if (!list || typeof list !== 'object') {
+
+        return;
+
+    }
+
+    const day = statsDay();
+    const ready = [];
+    const keep = new Set();
+
+    for (const a of (list && Array.isArray(list.ads) ? list.ads : [])) {
+
+        if (!a || !AD_ID.test(a.id || '') || !AD_FILE.test(a.audio || '')) {
+
+            continue;
+
+        }
+
+        if ((a.from && day < a.from) || (a.to && day > a.to) || a.off) {
+
+            continue;
+
+        }
+
+        try {
+
+            const audio = await adFile(a.audio);
+            let image = '';
+
+            keep.add(a.audio);
+
+            if (a.image && AD_FILE.test(a.image)) {
+
+                image = localUrl(await adFile(a.image));
+                keep.add(a.image);
+
+            }
+
+            ready.push({
+                id: a.id,
+                title: String(a.title || '').slice(0, 80),
+                text: String(a.text || '').slice(0, 120),
+                link: /^https?:\/\//i.test(a.link || '') ? a.link : '',
+                audio: localUrl(audio),
+                image: image
+            });
+
+        } catch (e) {
+
+            // 이 광고 파일을 못 받으면 이번에는 빼고 다음에 다시
+
+        }
+
+    }
+
+    adsData = {
+        every: Math.max(1, Math.min(50, parseInt(list.every, 10) || 3)),
+        gapMin: Math.max(0, Math.min(1440, parseInt(list.gapMin, 10) || 0)),
+        ads: ready
+    };
+
+    // 목록에서 빠진 광고 파일은 지운다
+    try {
+
+        for (const name of fs.readdirSync(adsDir())) {
+
+            if (!keep.has(name)) {
+
+                fs.rmSync(path.join(adsDir(), name), { force: true });
+
+            }
+
+        }
+
+    } catch (e) {
+
+        // 폴더가 없으면 그냥 둔다
+
+    }
+
+}
+
+
 async function checkUpdate(manual) {
 
     let rel = null;
@@ -3375,11 +3565,13 @@ app.whenReady().then(() => {
         checkUpdate(false);
         updateYtdlp(false);
         sendStats();
+        loadAds();
 
     }, 8000);
 
     // 켜 둔 채로 날짜가 바뀌어도 하루 한 번 보내도록 (6시간마다 확인)
     setInterval(sendStats, 6 * 3600 * 1000);
+    setInterval(loadAds, 6 * 3600 * 1000);
 
 });
 

@@ -1950,6 +1950,12 @@
 
         }
 
+        if (adPlaying) {
+
+            endAd();
+
+        }
+
         engine.resume();
         state.current = Math.max(0, Math.min(i, state.files.length - 1));
         picks.clear();
@@ -2374,17 +2380,168 @@
     }
 
 
-    engine.el.addEventListener('ended', () => {
+    // -----------------------------------------------------------
+    // 곡 사이 광고: 곡이 끝까지 흘러 끝났을 때만, 정해진 곡 수 · 간격이 차면 한 번
+    // 광고가 없으면 지금처럼 바로 다음 곡
+    // -----------------------------------------------------------
 
-        if (state.mode !== 'radio') {
+    let adSongs = 0;
+    let adLastAt = 0;
+    let adTurn = 0;
+    let adPlaying = null;
+    let adBox = null;
 
-            playIndex(nextIndex());
+
+    function showAdCard(ad) {
+
+        if (!adBox) {
+
+            adBox = document.createElement('div');
+            adBox.className = 'adcard';
+            document.body.appendChild(adBox);
 
         }
+
+        adBox.innerHTML = '<div class="ad-in">'
+            + '<span class="ad-tag">광고</span>'
+            + (ad.image ? '<img class="ad-img" alt="">' : '')
+            + '<div class="ad-txt"><b></b><span></span></div>'
+            + (ad.link ? '<button class="ad-go">자세히 보기</button>' : '')
+            + '</div>';
+
+        if (ad.image) {
+
+            adBox.querySelector('.ad-img').src = ad.image;
+
+        }
+
+        adBox.querySelector('.ad-txt b').textContent = ad.title || '';
+        adBox.querySelector('.ad-txt span').textContent = ad.text || '';
+
+        if (ad.link) {
+
+            adBox.querySelector('.ad-in').addEventListener('click', () => api.adsOpen(ad.id));
+
+        }
+
+        adBox.classList.add('show');
+
+    }
+
+
+    function endAd() {
+
+        adPlaying = null;
+
+        if (adBox) {
+
+            adBox.classList.remove('show');
+
+        }
+
+    }
+
+
+    async function startAd(next) {
+
+        if (!api.adsGet || recorder || state.mode === 'radio') {
+
+            return false;
+
+        }
+
+        let data = null;
+
+        try {
+
+            data = await api.adsGet();
+
+        } catch (e) {
+
+            return false;
+
+        }
+
+        if (!data || !data.ads || !data.ads.length) {
+
+            return false;
+
+        }
+
+        if (adSongs < (data.every || 3) || Date.now() - adLastAt < (data.gapMin || 0) * 60000) {
+
+            return false;
+
+        }
+
+        const ad = data.ads[adTurn % data.ads.length];
+
+        adTurn++;
+        playSeq++;
+        adPlaying = { id: ad.id, next: next };
+        showAdCard(ad);
+
+        if (!(await engine.play(ad.audio))) {
+
+            endAd();
+
+            return false;
+
+        }
+
+        adSongs = 0;
+        adLastAt = Date.now();
+        state.deck = 'play';
+        api.adsPlayed(ad.id);
+        update();
+
+        return true;
+
+    }
+
+
+    engine.el.addEventListener('ended', async () => {
+
+        if (state.mode === 'radio') {
+
+            return;
+
+        }
+
+        // 광고가 끝났으면 기다리던 다음 곡
+        if (adPlaying) {
+
+            const n = adPlaying.next;
+
+            endAd();
+            playIndex(n);
+
+            return;
+
+        }
+
+        adSongs++;
+
+        const n = nextIndex();
+
+        if (await startAd(n)) {
+
+            return;
+
+        }
+
+        playIndex(n);
 
     });
 
     engine.el.addEventListener('loadedmetadata', () => {
+
+        // 광고 소리의 길이를 곡 길이로 적지 않도록
+        if (adPlaying) {
+
+            return;
+
+        }
 
         const t = state.files[state.current];
 
@@ -2467,6 +2624,14 @@
             playSeq++;          // 연결 중이던 곡도 취소
             engine.stop();
             state.deck = 'stop';
+
+            // 광고 중에 멈추면 광고는 버리고, 다시 재생하면 기다리던 다음 곡부터
+            if (adPlaying) {
+
+                state.current = adPlaying.next;
+                endAd();
+
+            }
 
             // 꺼내기 = 테이프 갈아 끼우기: 재생목록 불러오기 / 저장하기
             if (key === 'eject' && state.mode !== 'radio') {

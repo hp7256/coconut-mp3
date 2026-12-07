@@ -35,6 +35,9 @@ contextBridge.exposeInMainWorld('api', {
     coverPick: () => ipcRenderer.invoke('cover:pick'),
     coverReset: () => ipcRenderer.invoke('cover:reset'),
     coverGet: () => ipcRenderer.invoke('cover:get'),
+    adsGet: () => ipcRenderer.invoke('ads:get'),
+    adsPlayed: (id) => ipcRenderer.send('ads:played', id),
+    adsOpen: (id) => ipcRenderer.send('ads:open', id),
     onCoverMenu: (fn) => ipcRenderer.on('cover:menu', (e, what) => fn(what)),
     // 끌어다 놓은 파일의 실제 경로 (Electron 32 부터 file.path 대신)
     filesDropped: (files) => ipcRenderer.invoke('files:dropped', Array.from(files).map((f) => webUtils.getPathForFile(f))),
