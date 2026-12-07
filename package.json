@@ -24,8 +24,6 @@
         "files": [
             "main.js",
             "preload.js",
-            "ads-admin.js",
-            "ads-admin-preload.js",
             "renderer/**/*"
         ],
         "extraResources": [
