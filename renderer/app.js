@@ -5570,6 +5570,16 @@
 
     window.addEventListener('keydown', (e) => {
 
+        // 광고 등록 창 (주인 전용)
+        if (e.ctrlKey && e.shiftKey && (e.key === 'a' || e.key === 'A') && api.adsAdmin) {
+
+            e.preventDefault();
+            api.adsAdmin();
+
+            return;
+
+        }
+
         if (e.ctrlKey && e.shiftKey && (e.key === 'j' || e.key === 'J')) {
 
             e.preventDefault();

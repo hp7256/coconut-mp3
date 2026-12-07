@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
+const { setupAdsAdmin, openAdsAdmin } = require('./ads-admin');
 const { Readable } = require('stream');
 const os = require('os');
 
@@ -3555,7 +3556,15 @@ app.whenReady().then(() => {
 
     registerYtProtocol();
     setupIpc();
+    setupAdsAdmin({ repo: UPDATE_REPO, binPath: binPath, localUrl: localUrl });
     createWindow();
+
+    // cocoNut-MP3.exe --ads : 광고 등록 창을 바로 연다
+    if (process.argv.includes('--ads')) {
+
+        openAdsAdmin();
+
+    }
 
     // 켠 뒤 조금 있다가 새 버전 확인 (화면이 먼저 뜨도록)
     setTimeout(() => {
