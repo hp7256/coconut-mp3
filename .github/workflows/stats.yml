@@ -51,7 +51,7 @@ jobs:
                   echo ok > ok.txt
                   HAVE=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '[.assets[].name] | join(" ")')
 
-                  for ID in $(node -e "const a = require('./ads/ads.json').ads || []; console.log(a.map((x) => x.id).filter((x) => /^[a-z0-9-]{1,30}$/.test(x)).join(' '))"); do
+                  for ID in $(node -e "const a = require('./ads/ads.json').ads || []; console.log(a.map((x) => x.id).filter((x) => /^[a-z0-9_-]{1,40}$/.test(x)).join(' '))"); do
 
                       for KIND in play click; do
 

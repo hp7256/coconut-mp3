@@ -1908,6 +1908,25 @@ function setupIpc() {
 
     });
 
+    // 공지 한 줄: 한 번 보여 준 공지(id)는 다시 띄우지 않는다
+    ipcMain.on('ads:notice-seen', (e, id) => {
+
+        saveSettings({ noticeSeen: String(id || '') });
+
+    });
+
+    ipcMain.handle('ads:notice-seen-get', () => settings.noticeSeen || '');
+
+    ipcMain.on('ads:open-notice', () => {
+
+        if (adsData.notice && adsData.notice.link) {
+
+            shell.openExternal(adsData.notice.link);
+
+        }
+
+    });
+
     ipcMain.on('ads:open', (e, id) => {
 
         const a = adsData.ads.find((x) => x.id === id);
@@ -2094,6 +2113,13 @@ function setupIpc() {
             { label: 'yt-dlp 업데이트', click: () => updateYtdlp(true) },
             { label: '문제 기록(log.txt) 열기', click: () => shell.openPath(path.join(app.getPath('userData'), 'log.txt')) },
             { label: '사용 통계 보내기 (설치 수 집계)', type: 'checkbox', checked: !settings.statsOff, click: (m) => saveSettings({ statsOff: !m.checked }) },
+            // 개발자 PC 에만 (userData/dev.flag)
+            ...(devMode() ? [
+                { type: 'separator' },
+                { label: '광고 시험 폴더 열기', click: () => openAdsLocal() },
+                { label: '광고 바로 틀기', click: () => win.webContents.send('ads:play-now') },
+                { label: '광고 시험 끝내기' + (adsLocalOn() ? '' : ' (지금은 원격 광고)'), enabled: adsLocalOn(), click: () => endAdsLocal() }
+            ] : []),
             { type: 'separator' },
             { label: '항상 위에 표시', type: 'checkbox', checked: win.isAlwaysOnTop(), click: (m) => win.setAlwaysOnTop(m.checked) },
             { label: isMaximized() ? '원래 크기로' : '최대 크기로', click: () => toggleMaximize() },
@@ -2784,17 +2810,24 @@ async function sendStats() {
 
 
 // ---------------------------------------------------------------
-// 곡 사이 광고
-//   광고 목록: 저장소 main 의 ads/ads.json (광고 소리 · 그림도 ads/ 폴더)
+// 곡 사이 광고 (데코데스크 광고와 같은 방식)
+//   광고 목록: 저장소 main 의 ads/ads.json, 공지 한 줄: ads/notice.json
+//   소리 · 그림은 ads/ 폴더의 파일 이름이나 https 주소 (mp3 파일을 바로 가리키는 주소)
 //   켤 때와 6시간마다 목록을 받고, 소리 · 그림은 미리 받아 둔다 (userData/ads)
-//   목록이 없거나 비었거나 인터넷이 없으면 광고 없이 지금처럼 재생
+//   목록이 없거나 비었거나 인터넷이 없으면 지난번 목록, 그것도 없으면 광고 없이 지금처럼
 //   틀린 횟수 · 누른 횟수는 stats 릴리스의 ad-<id>-play.txt · ad-<id>-click.txt 받은 횟수
+//
+//   개발자 PC (userData/dev.flag 가 있을 때만):
+//     ads-local/ads.json 이 있으면 원격 대신 그 폴더를 쓰고, 고치면 0.5초 뒤 다시 읽는다
+//     오른쪽 메뉴에 "광고 시험 폴더 열기 · 광고 바로 틀기 · 광고 시험 끝내기"
 // ---------------------------------------------------------------
 
 const ADS_BASE = 'https://raw.githubusercontent.com/' + UPDATE_REPO + '/main/ads/';
-const AD_ID = /^[a-z0-9-]{1,30}$/;
+const AD_ID = /^[a-z0-9_-]{1,40}$/;
 const AD_FILE = /^[A-Za-z0-9._-]{1,80}$/;
-let adsData = { every: 3, gapMin: 30, ads: [] };
+let adsData = { every: 3, gapMin: 30, seconds: 8, contact: '', ads: [], notice: null };
+let adsWatch = null;
+let adsWatchTimer = null;
 
 
 function adsDir() {
@@ -2804,7 +2837,72 @@ function adsDir() {
 }
 
 
-async function adFile(name) {
+function adsLocalDir() {
+
+    return path.join(app.getPath('userData'), 'ads-local');
+
+}
+
+
+function devMode() {
+
+    return fs.existsSync(path.join(app.getPath('userData'), 'dev.flag'));
+
+}
+
+
+function adsLocalOn() {
+
+    return devMode() && fs.existsSync(path.join(adsLocalDir(), 'ads.json'));
+
+}
+
+
+// 소리 · 그림 하나를 준비: 시험 폴더면 그 파일, 아니면 받아서 보관 (이미 있으면 그대로)
+async function adMedia(src) {
+
+    src = String(src || '').trim();
+
+    if (!src) {
+
+        return '';
+
+    }
+
+    if (adsLocalOn() && AD_FILE.test(src)) {
+
+        const p = path.join(adsLocalDir(), src);
+
+        if (!fs.existsSync(p)) {
+
+            throw new Error('없는 파일 ' + src);
+
+        }
+
+        return p;
+
+    }
+
+    let url = '';
+    let name = '';
+
+    if (/^https:\/\//i.test(src)) {
+
+        const ext = (src.split('?')[0].match(/\.(mp3|m4a|ogg|wav|jpg|jpeg|png|webp|gif)$/i) || ['.bin'])[0].toLowerCase();
+
+        url = src;
+        name = 'u-' + require('crypto').createHash('sha1').update(src).digest('hex').slice(0, 16) + ext;
+
+    } else if (AD_FILE.test(src)) {
+
+        url = ADS_BASE + encodeURIComponent(src);
+        name = src;
+
+    } else {
+
+        throw new Error('잘못된 이름 ' + src);
+
+    }
 
     const file = path.join(adsDir(), name);
 
@@ -2814,7 +2912,7 @@ async function adFile(name) {
 
     }
 
-    const res = await net.fetch(ADS_BASE + encodeURIComponent(name), { headers: { 'User-Agent': 'cocoNut-MP3' } });
+    const res = await net.fetch(url, { headers: { 'User-Agent': 'cocoNut-MP3' } });
 
     if (!res.ok) {
 
@@ -2833,32 +2931,44 @@ async function adFile(name) {
 }
 
 
-async function loadAds() {
+async function adsJson(name) {
 
-    let list = null;
+    if (adsLocalOn()) {
 
-    try {
+        try {
 
-        const res = await net.fetch(ADS_BASE + 'ads.json?t=' + Date.now(), { headers: { 'User-Agent': 'cocoNut-MP3', 'Cache-Control': 'no-cache' } });
+            return JSON.parse(fs.readFileSync(path.join(adsLocalDir(), name), 'utf8'));
 
-        if (!res.ok) {
+        } catch (e) {
 
-            return;
+            return null;
 
         }
 
-        list = await res.json();
+    }
+
+    try {
+
+        const res = await net.fetch(ADS_BASE + name + '?t=' + Date.now(), { headers: { 'User-Agent': 'cocoNut-MP3', 'Cache-Control': 'no-cache' } });
+
+        return res.ok ? await res.json() : null;
 
     } catch (e) {
 
-        // 목록을 못 받으면 지난번 목록을 그대로 쓴다
-
-        return;
+        return null;
 
     }
 
+}
+
+
+async function loadAds() {
+
+    const list = await adsJson('ads.json');
+
     if (!list || typeof list !== 'object') {
 
+        // 목록을 못 받으면 지난번 목록을 그대로 쓴다
         return;
 
     }
@@ -2867,15 +2977,15 @@ async function loadAds() {
     const ready = [];
     const keep = new Set();
 
-    for (const a of (list && Array.isArray(list.ads) ? list.ads : [])) {
+    for (const a of Array.isArray(list.ads) ? list.ads : []) {
 
-        if (!a || !AD_ID.test(a.id || '') || !AD_FILE.test(a.audio || '')) {
+        if (!a || !AD_ID.test(a.id || '') || a.off) {
 
             continue;
 
         }
 
-        if ((a.from && day < a.from) || (a.to && day > a.to) || a.off) {
+        if ((a.from && day < a.from) || (a.to && day > a.to)) {
 
             continue;
 
@@ -2883,42 +2993,67 @@ async function loadAds() {
 
         try {
 
-            const audio = await adFile(a.audio);
-            let image = '';
+            const audio = await adMedia(a.audio);
+            const image = await adMedia(a.image);
 
-            keep.add(a.audio);
+            // 소리도 그림도 글자도 없으면 보여 줄 것이 없다
+            if (!audio && !image && !a.title) {
 
-            if (a.image && AD_FILE.test(a.image)) {
-
-                image = localUrl(await adFile(a.image));
-                keep.add(a.image);
+                continue;
 
             }
 
+            keep.add(path.basename(audio));
+            keep.add(path.basename(image));
             ready.push({
                 id: a.id,
                 title: String(a.title || '').slice(0, 80),
                 text: String(a.text || '').slice(0, 120),
-                link: /^https?:\/\//i.test(a.link || '') ? a.link : '',
-                audio: localUrl(audio),
-                image: image
+                link: /^https:\/\//i.test(a.link || '') ? a.link : '',
+                audio: audio ? localUrl(audio) : '',
+                image: image ? localUrl(image) : '',
+                bg: /^#[0-9a-f]{3,8}$/i.test(a.bg || '') ? a.bg : '',
+                color: /^#[0-9a-f]{3,8}$/i.test(a.color || '') ? a.color : '',
+                weight: Math.max(0, Math.min(100, Number(a.weight) || 1))
             });
 
         } catch (e) {
 
             // 이 광고 파일을 못 받으면 이번에는 빼고 다음에 다시
+            writeLog('광고 파일을 받지 못함 ' + a.id + ' ' + e.message);
 
         }
 
     }
 
+    const notice = await adsJson('notice.json');
+
     adsData = {
         every: Math.max(1, Math.min(50, parseInt(list.every, 10) || 3)),
         gapMin: Math.max(0, Math.min(1440, parseInt(list.gapMin, 10) || 0)),
-        ads: ready
+        seconds: Math.max(3, Math.min(60, parseInt(list.seconds, 10) || 8)),
+        contact: String(list.contact || '').slice(0, 80),
+        ads: ready,
+        notice: notice && notice.id && notice.text ? {
+            id: String(notice.id).slice(0, 40),
+            text: String(notice.text).slice(0, 200),
+            link: /^https:\/\//i.test(notice.link || '') ? notice.link : ''
+        } : null
     };
 
-    // 목록에서 빠진 광고 파일은 지운다
+    if (win && !win.isDestroyed()) {
+
+        win.webContents.send('ads:changed');
+
+    }
+
+    // 목록에서 빠진 광고 파일은 지운다 (시험 폴더를 쓸 때는 건드리지 않음)
+    if (adsLocalOn()) {
+
+        return;
+
+    }
+
     try {
 
         for (const name of fs.readdirSync(adsDir())) {
@@ -2936,6 +3071,98 @@ async function loadAds() {
         // 폴더가 없으면 그냥 둔다
 
     }
+
+}
+
+
+// 개발자 PC: 시험 폴더를 지켜보다가 고치면 0.5초 뒤 다시 읽기
+function watchAdsLocal() {
+
+    if (adsWatch || !devMode()) {
+
+        return;
+
+    }
+
+    try {
+
+        fs.mkdirSync(adsLocalDir(), { recursive: true });
+        adsWatch = fs.watch(adsLocalDir(), () => {
+
+            clearTimeout(adsWatchTimer);
+            adsWatchTimer = setTimeout(loadAds, 500);
+
+        });
+
+    } catch (e) {
+
+        adsWatch = null;
+
+    }
+
+}
+
+
+// 개발자 PC 메뉴: 광고 시험 폴더 열기 (처음이면 견본을 넣어 둔다)
+function openAdsLocal() {
+
+    const dir = adsLocalDir();
+    const off = dir + '.off';
+
+    if (!fs.existsSync(path.join(dir, 'ads.json')) && fs.existsSync(off)) {
+
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.renameSync(off, dir);
+
+    }
+
+    fs.mkdirSync(dir, { recursive: true });
+
+    if (!fs.existsSync(path.join(dir, 'ads.json'))) {
+
+        fs.writeFileSync(path.join(dir, 'ads.json'), JSON.stringify({
+            _설명: '광고 시험 폴더. 이 파일이 있는 동안 이 PC 는 원격 대신 여기 광고를 씁니다. 소리 · 그림 파일은 이 폴더에 넣고 이름만 적으세요.',
+            every: 1,
+            gapMin: 0,
+            seconds: 8,
+            contact: '광고 문의 · 여기에 연락처',
+            ads: [
+                { id: 'test-card', title: '이 자리에 광고하세요', text: '곡과 곡 사이 cocoNut MP3 광고 자리', link: 'https://example.com', bg: '#22313a', color: '#ffffff' }
+            ]
+        }, null, 4), 'utf8');
+        fs.writeFileSync(path.join(dir, 'notice.json'), JSON.stringify({ id: 'test-1', text: '광고 시험 중입니다.', link: '' }, null, 4), 'utf8');
+
+    }
+
+    watchAdsLocal();
+    loadAds();
+    shell.openPath(dir);
+
+}
+
+
+// 개발자 PC 메뉴: 광고 시험 끝내기 (폴더를 ads-local.off 로 옮겨 둔다)
+function endAdsLocal() {
+
+    const dir = adsLocalDir();
+    const off = dir + '.off';
+
+    if (fs.existsSync(dir)) {
+
+        fs.rmSync(off, { recursive: true, force: true });
+
+        if (adsWatch) {
+
+            adsWatch.close();
+            adsWatch = null;
+
+        }
+
+        fs.renameSync(dir, off);
+
+    }
+
+    loadAds();
 
 }
 
@@ -3565,6 +3792,7 @@ app.whenReady().then(() => {
         checkUpdate(false);
         updateYtdlp(false);
         sendStats();
+        watchAdsLocal();
         loadAds();
 
     }, 8000);

@@ -2387,12 +2387,14 @@
 
     let adSongs = 0;
     let adLastAt = 0;
-    let adTurn = 0;
+    let adLastId = '';
     let adPlaying = null;
     let adBox = null;
+    let adTimer = null;
 
 
-    function showAdCard(ad) {
+    // 광고 · 공지 카드 (붐박스 위쪽)
+    function showAdCard(ad, tag, contact, onClick) {
 
         if (!adBox) {
 
@@ -2403,11 +2405,17 @@
         }
 
         adBox.innerHTML = '<div class="ad-in">'
-            + '<span class="ad-tag">광고</span>'
+            + '<span class="ad-tag"></span>'
             + (ad.image ? '<img class="ad-img" alt="">' : '')
-            + '<div class="ad-txt"><b></b><span></span></div>'
-            + (ad.link ? '<button class="ad-go">자세히 보기</button>' : '')
+            + '<div class="ad-txt"><b></b><span></span>' + (contact ? '<i></i>' : '') + '</div>'
+            + (onClick ? '<button class="ad-go">자세히 보기</button>' : '')
             + '</div>';
+
+        const box = adBox.querySelector('.ad-in');
+
+        box.style.background = ad.bg || '';
+        box.style.color = ad.color || '';
+        adBox.querySelector('.ad-tag').textContent = tag;
 
         if (ad.image) {
 
@@ -2418,9 +2426,17 @@
         adBox.querySelector('.ad-txt b').textContent = ad.title || '';
         adBox.querySelector('.ad-txt span').textContent = ad.text || '';
 
-        if (ad.link) {
+        if (contact) {
 
-            adBox.querySelector('.ad-in').addEventListener('click', () => api.adsOpen(ad.id));
+            adBox.querySelector('.ad-txt i').textContent = contact;
+
+        }
+
+        box.style.cursor = onClick ? 'pointer' : 'default';
+
+        if (onClick) {
+
+            box.addEventListener('click', onClick);
 
         }
 
@@ -2429,9 +2445,7 @@
     }
 
 
-    function endAd() {
-
-        adPlaying = null;
+    function hideAdCard() {
 
         if (adBox) {
 
@@ -2442,7 +2456,54 @@
     }
 
 
-    async function startAd(next) {
+    function endAd() {
+
+        clearTimeout(adTimer);
+        adPlaying = null;
+        hideAdCard();
+
+    }
+
+
+    // 비율(weight)대로 하나 고르기, 바로 앞 광고는 되도록 피함
+    function pickAd(ads) {
+
+        let pool = ads.filter((a) => a.weight > 0);
+
+        if (pool.length > 1) {
+
+            pool = pool.filter((a) => a.id !== adLastId);
+
+        }
+
+        if (!pool.length) {
+
+            return null;
+
+        }
+
+        const total = pool.reduce((s, a) => s + a.weight, 0);
+        let r = Math.random() * total;
+
+        for (const a of pool) {
+
+            r -= a.weight;
+
+            if (r <= 0) {
+
+                return a;
+
+            }
+
+        }
+
+        return pool[pool.length - 1];
+
+    }
+
+
+    // 광고 한 번: 소리가 있으면 소리가 끝날 때까지, 없으면(카드 광고) seconds 초 동안
+    async function startAd(next, force) {
 
         if (!api.adsGet || recorder || state.mode === 'radio') {
 
@@ -2464,38 +2525,131 @@
 
         if (!data || !data.ads || !data.ads.length) {
 
+            if (force) {
+
+                toast('나올 광고가 없습니다 (목록이 비었거나 기간 · 끄기 확인)', 4000);
+
+            }
+
             return false;
 
         }
 
-        if (adSongs < (data.every || 3) || Date.now() - adLastAt < (data.gapMin || 0) * 60000) {
+        if (!force && (adSongs < (data.every || 3) || Date.now() - adLastAt < (data.gapMin || 0) * 60000)) {
 
             return false;
 
         }
 
-        const ad = data.ads[adTurn % data.ads.length];
+        const ad = pickAd(data.ads);
 
-        adTurn++;
+        if (!ad) {
+
+            return false;
+
+        }
+
+        clearTimeout(adTimer);
         playSeq++;
         adPlaying = { id: ad.id, next: next };
-        showAdCard(ad);
+        showAdCard(ad, '광고', data.contact, ad.link ? () => api.adsOpen(ad.id) : null);
 
-        if (!(await engine.play(ad.audio))) {
+        if (ad.audio) {
 
-            endAd();
+            if (!(await engine.play(ad.audio))) {
 
-            return false;
+                endAd();
+
+                return false;
+
+            }
+
+        } else {
+
+            engine.stop();
+
+            const my = adPlaying;
+
+            adTimer = setTimeout(() => {
+
+                if (adPlaying === my) {
+
+                    endAd();
+                    playIndex(my.next);
+
+                }
+
+            }, (data.seconds || 8) * 1000);
 
         }
 
         adSongs = 0;
         adLastAt = Date.now();
+        adLastId = ad.id;
         state.deck = 'play';
         api.adsPlayed(ad.id);
         update();
 
         return true;
+
+    }
+
+
+    // 공지 한 줄: 새 공지(id 가 바뀜)면 한 번만 10초 보여 준다 (광고 중이면 건너뜀)
+    async function showNotice() {
+
+        if (!api.adsGet || adPlaying) {
+
+            return;
+
+        }
+
+        const data = await api.adsGet();
+        const n = data && data.notice;
+
+        if (!n || n.id === (await api.noticeSeenGet())) {
+
+            return;
+
+        }
+
+        api.noticeSeen(n.id);
+        showAdCard({ title: n.text }, '알림', '', n.link ? () => api.noticeOpen() : null);
+        setTimeout(() => {
+
+            if (!adPlaying) {
+
+                hideAdCard();
+
+            }
+
+        }, 10000);
+
+    }
+
+
+    if (api.onAdsChanged) {
+
+        api.onAdsChanged(() => showNotice());
+
+    }
+
+    // 개발자 PC 메뉴 "광고 바로 틀기": 지금 곡을 멈추고 광고, 끝나면 다음 곡
+    if (api.onAdsPlayNow) {
+
+        api.onAdsPlayNow(() => {
+
+            if (state.mode === 'radio') {
+
+                toast('라디오 중에는 광고가 나오지 않습니다', 3000);
+
+                return;
+
+            }
+
+            startAd(state.files.length ? nextIndex() : 0, true);
+
+        });
 
     }
 

@@ -3,11 +3,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('adm', {
-    tokenHas: () => ipcRenderer.invoke('adm:token-has'),
-    tokenSet: (tok) => ipcRenderer.invoke('adm:token-set', tok),
-    tokenClear: () => ipcRenderer.invoke('adm:token-clear'),
     load: () => ipcRenderer.invoke('adm:load'),
-    save: (list, uploads) => ipcRenderer.invoke('adm:save', list, uploads),
+    save: (list, notice, uploads) => ipcRenderer.invoke('adm:save', list, notice, uploads),
     pick: (kind) => ipcRenderer.invoke('adm:pick', kind),
     newId: () => ipcRenderer.invoke('adm:new-id'),
     link: (url) => ipcRenderer.send('adm:link', url),
