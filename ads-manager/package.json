@@ -1,7 +1,7 @@
 {
     "name": "coconut-ads-manager",
     "productName": "cocoNut AdManager",
-    "version": "26.12.7-1",
+    "version": "26.12.9-1",
     "description": "cocoNut MP3 곡 사이 광고 등록 프로그램",
     "main": "main.js",
     "author": "PalmtreeSoft",
