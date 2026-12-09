@@ -3545,7 +3545,7 @@ async function installUpdate(rel, latest) {
 
         try {
 
-            const p = spawn(newExe, [], { detached: true, stdio: 'ignore', cwd: dir });
+            const p = spawn(newExe, ['--wait-pid=' + process.pid], { detached: true, stdio: 'ignore', cwd: dir });
 
             p.on('error', (e) => writeLog('업데이트 새 exe 실행 실패 ' + e.message));
             p.unref();
@@ -3772,7 +3772,151 @@ app.setPath('userData', path.join(app.getPath('appData'), 'CLAD & CO Boombox Pla
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 
-app.whenReady().then(() => {
+// ---------------------------------------------------------------
+// 한 PC 에서 하나만 켜지도록
+//   두 번째로 켜면 "이미 실행 중입니다" 그림 알림을 보여 주고 끝낸다
+//   켜져 있던 쪽은 창을 앞으로 불러온다
+//   업데이트로 새 exe 를 켤 때는 --wait-pid=<예전 번호> 를 받아 예전 것이 끝날 때까지 기다린다
+// ---------------------------------------------------------------
+
+function waitOldProcess() {
+
+    const arg = process.argv.find((a) => a.startsWith('--wait-pid='));
+    const pid = arg ? parseInt(arg.slice(11), 10) : 0;
+
+    return new Promise((resolve) => {
+
+        if (!pid) {
+
+            resolve();
+
+            return;
+
+        }
+
+        let n = 0;
+        const t = setInterval(() => {
+
+            let alive = true;
+
+            try {
+
+                process.kill(pid, 0);
+
+            } catch (e) {
+
+                alive = false;
+
+            }
+
+            n++;
+
+            // 예전 것이 끝났거나 15초가 지나면 그만 기다린다
+            if (!alive || n >= 150) {
+
+                clearInterval(t);
+                resolve();
+
+            }
+
+        }, 100);
+
+    });
+
+}
+
+
+function showAlreadyRunning() {
+
+    const box = new BrowserWindow({
+        width: 460,
+        height: 250,
+        frame: false,
+        transparent: true,
+        resizable: false,
+        alwaysOnTop: true,
+        skipTaskbar: false,
+        center: true,
+        hasShadow: false,
+        backgroundColor: '#00000000',
+        title: 'cocoNut MP3',
+        icon: path.join(__dirname, 'renderer', 'icon.png'),
+        show: false,
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false
+        }
+    });
+
+    box.setMenuBarVisibility(false);
+    box.loadFile(path.join(__dirname, 'renderer', 'already', 'already.html'));
+    box.once('ready-to-show', () => box.show());
+
+    // F1 설명을 펼치면 창을 키운다
+    box.on('page-title-updated', (e, title) => {
+
+        e.preventDefault();
+        box.setResizable(true);
+        box.setSize(460, title === 'help' ? 340 : 250);
+        box.setResizable(false);
+
+    });
+
+    box.on('closed', () => app.quit());
+
+}
+
+
+function bringToFront() {
+
+    if (!win || win.isDestroyed()) {
+
+        return;
+
+    }
+
+    if (win.isMinimized()) {
+
+        win.restore();
+
+    }
+
+    if (!win.isVisible()) {
+
+        win.show();
+
+    }
+
+    win.focus();
+
+}
+
+let firstApp = true;
+
+const lockReady = waitOldProcess().then(() => {
+
+    firstApp = app.requestSingleInstanceLock();
+
+    if (firstApp) {
+
+        app.on('second-instance', () => bringToFront());
+
+    }
+
+});
+
+
+app.whenReady().then(async () => {
+
+    await lockReady;
+
+    if (!firstApp) {
+
+        showAlreadyRunning();
+
+        return;
+
+    }
 
     settings = loadSettings();
 
@@ -3813,6 +3957,13 @@ app.on('window-all-closed', () => {
 
 // 끝낼 때 임시로 받아 둔 유튜브 소리 파일 지우기
 app.on('will-quit', () => {
+
+    // 두 번째로 켜졌다 끝나는 것은 켜져 있는 쪽의 임시 파일을 건드리지 않는다
+    if (!firstApp) {
+
+        return;
+
+    }
 
     try {
 
