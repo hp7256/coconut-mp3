@@ -1,6 +1,7 @@
 # 사용 집계 (설치 수 · 하루 켠 기기 수)
 #
 # PC 프로그램은 처음 켤 때 stats 릴리스의 install.txt 를, 날마다 한 번 daily.txt 를 받는다.
+# 안드로이드 앱은 같은 방식으로 android-install.txt · android-daily.txt 를 받는다.
 # GitHub 가 파일마다 받은 횟수를 세어 두므로, 그 숫자가 곧 설치 수 · 켠 기기 수다.
 # 이 작업은 매일 한국 시간 0시 10분에 숫자를 history.csv 에 적고, stats 릴리스 설명에 표로 보여 준다.
 
@@ -46,10 +47,21 @@ jobs:
 
                   fi
 
-            - name: 광고마다 집계 파일 (없으면 만들기)
+            - name: 안드로이드 · 광고마다 집계 파일 (없으면 만들기)
               run: |
                   echo ok > ok.txt
                   HAVE=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '[.assets[].name] | join(" ")')
+
+                  for NAME in android-install.txt android-daily.txt; do
+
+                      if ! echo " $HAVE " | grep -q " $NAME "; then
+
+                          cp ok.txt "$NAME"
+                          gh release upload stats "$NAME"
+
+                      fi
+
+                  done
 
                   for ID in $(node -e "const a = require('./ads/ads.json').ads || []; console.log(a.map((x) => x.id).filter((x) => /^[a-z0-9_-]{1,40}$/.test(x)).join(' '))"); do
 
@@ -82,11 +94,13 @@ jobs:
                   gh release download stats -p history.csv --clobber
                   INST=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '.assets[] | select(.name == "install.txt") | .download_count')
                   DAILY=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '.assets[] | select(.name == "daily.txt") | .download_count')
+                  AINST=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '[.assets[] | select(.name == "android-install.txt") | .download_count] | add // 0')
+                  ADAILY=$(gh api "repos/$GH_REPO/releases/tags/stats" --jq '[.assets[] | select(.name == "android-daily.txt") | .download_count] | add // 0')
 
-                  # 같은 날짜 줄이 있으면 새 숫자로 바꾼다
-                  grep -v "^$DAY," history.csv > h.tmp || true
-                  echo "$DAY,$INST,$DAILY" >> h.tmp
-                  (head -1 h.tmp; tail -n +2 h.tmp | sort) > history.csv
+                  # 같은 날짜 줄이 있으면 새 숫자로 바꾼다 (첫 줄 이름표는 늘 새것으로)
+                  tail -n +2 history.csv | grep -v "^$DAY," > h.tmp || true
+                  echo "$DAY,$INST,$DAILY,$AINST,$ADAILY" >> h.tmp
+                  (echo 'day,installs,daily,android_installs,android_daily'; sort h.tmp) > history.csv
                   cat history.csv
 
                   gh api "repos/$GH_REPO/releases/tags/stats" --jq '.assets' > assets.json
@@ -94,20 +108,24 @@ jobs:
                   # 누적 숫자 → 하루치 숫자로 바꿔 표 만들기
                   node -e "
                       const rows = require('fs').readFileSync('history.csv', 'utf8').trim().split('\n').slice(1).map((l) => l.split(','));
-                      let out = '## cocoNut MP3 사용 집계 (PC)\n\n';
+                      const n = (r, k) => (r && +r[k]) || 0;
+                      let out = '## cocoNut MP3 사용 집계 (PC · 안드로이드)\n\n';
                       const last = rows[rows.length - 1];
 
-                      out += '**전체 설치: ' + last[1] + ' 대**  (' + last[0] + ' 기준, 한국 날짜)\n\n';
-                      out += '| 날짜 | 새 설치 | 켠 기기 |\n|---|---:|---:|\n';
+                      out += '**전체 설치: PC ' + n(last, 1) + ' 대 · 안드로이드 ' + n(last, 3) + ' 대**  (' + last[0] + ' 기준, 한국 날짜)\n\n';
+                      out += '| 날짜 | PC 새 설치 | PC 켠 기기 | 안드로이드 새 설치 | 안드로이드 켠 폰 |\n|---|---:|---:|---:|---:|\n';
 
                       const lines = [];
 
                       for (let i = 0; i < rows.length; i++) {
 
-                          const pi = i > 0 ? +rows[i - 1][1] : 0;
-                          const pd = i > 0 ? +rows[i - 1][2] : 0;
+                          const p = rows[i - 1];
+                          const d = (k) => n(rows[i], k) - n(p, k);
 
-                          lines.push('| ' + rows[i][0] + ' | ' + (rows[i][1] - pi) + ' | ' + (rows[i][2] - pd) + ' |');
+                          // 안드로이드 숫자가 없던 날은 빈칸
+                          const a = rows[i].length > 3 ? ' | ' + Math.max(0, n(rows[i], 3) - n(p, 3)) + ' | ' + Math.max(0, n(rows[i], 4) - n(p, 4)) : ' | | ';
+
+                          lines.push('| ' + rows[i][0] + ' | ' + d(1) + ' | ' + d(2) + a + ' |');
 
                       }
 
