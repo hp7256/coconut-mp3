@@ -181,6 +181,9 @@ class MainActivity : Activity() {
         hideBars()
         bridge.emit("app:resume", null)
 
+        // 설치 · 하루 사용 집계 (처음 한 번, 날마다 한 번)
+        Stats.send(this)
+
     }
 
 
