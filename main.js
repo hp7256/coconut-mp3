@@ -2108,6 +2108,7 @@ function setupIpc() {
             { label: '재생목록 저장하기... (Ctrl+S)', click: () => win.webContents.send('pl:menu', 'save') },
             { label: '재생목록 불러오기... (Ctrl+O)', click: () => win.webContents.send('pl:menu', 'load') },
             { type: 'separator' },
+            { label: 'cocoNut MP3 정보', click: () => showAbout() },
             { label: '도움말 (F1)', click: () => win.webContents.send('help:toggle') },
             { label: '새 버전 확인...', click: () => checkUpdate(true) },
             { label: 'yt-dlp 업데이트', click: () => updateYtdlp(true) },
@@ -3863,6 +3864,73 @@ function showAlreadyRunning() {
     });
 
     box.on('closed', () => app.quit());
+
+}
+
+
+// cocoNut MP3 정보 창 (이름 · 버전 · 만든 곳 · 이메일)
+let aboutWin = null;
+
+function showAbout() {
+
+    if (aboutWin && !aboutWin.isDestroyed()) {
+
+        aboutWin.focus();
+
+        return;
+
+    }
+
+    aboutWin = new BrowserWindow({
+        parent: win,
+        modal: true,
+        width: 460,
+        height: 390,
+        frame: false,
+        transparent: true,
+        resizable: false,
+        hasShadow: false,
+        backgroundColor: '#00000000',
+        title: 'cocoNut MP3 정보',
+        show: false,
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false
+        }
+    });
+
+    aboutWin.setMenuBarVisibility(false);
+    aboutWin.loadFile(path.join(__dirname, 'renderer', 'about', 'about.html'), { query: { v: showVersion(app.getVersion()) } });
+    aboutWin.once('ready-to-show', () => aboutWin.show());
+
+    // 이메일 주소를 누르면 메일 프로그램으로
+    aboutWin.webContents.setWindowOpenHandler(({ url }) => {
+
+        if (/^mailto:/i.test(url)) {
+
+            shell.openExternal(url);
+
+        }
+
+        return { action: 'deny' };
+
+    });
+
+    // F1 설명을 펼치면 창을 키운다
+    aboutWin.on('page-title-updated', (e, title) => {
+
+        e.preventDefault();
+        aboutWin.setResizable(true);
+        aboutWin.setSize(460, title === 'help' ? 500 : 390);
+        aboutWin.setResizable(false);
+
+    });
+
+    aboutWin.on('closed', () => {
+
+        aboutWin = null;
+
+    });
 
 }
 
