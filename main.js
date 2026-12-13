@@ -3903,23 +3903,30 @@ function showAbout() {
     aboutWin.loadFile(path.join(__dirname, 'renderer', 'about', 'about.html'), { query: { v: showVersion(app.getVersion()) } });
     aboutWin.once('ready-to-show', () => aboutWin.show());
 
-    // 이메일 주소를 누르면 메일 프로그램으로
-    aboutWin.webContents.setWindowOpenHandler(({ url }) => {
+    // 다른 창 · 브라우저는 열지 않는다
+    aboutWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-        if (/^mailto:/i.test(url)) {
-
-            shell.openExternal(url);
-
-        }
-
-        return { action: 'deny' };
-
-    });
-
-    // F1 설명을 펼치면 창을 키운다
+    // 화면이 제목으로 알려 준다: copy:<이메일> → 복사, help / nohelp → F1 설명 펼치기 · 접기
     aboutWin.on('page-title-updated', (e, title) => {
 
         e.preventDefault();
+
+        const m = /^copy:([^:]+@[^:]+):/.exec(title);
+
+        if (m) {
+
+            clipboard.writeText(m[1]);
+
+            return;
+
+        }
+
+        if (title !== 'help' && title !== 'nohelp') {
+
+            return;
+
+        }
+
         aboutWin.setResizable(true);
         aboutWin.setSize(460, title === 'help' ? 500 : 390);
         aboutWin.setResizable(false);
