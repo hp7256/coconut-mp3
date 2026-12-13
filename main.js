@@ -1900,7 +1900,7 @@ function setupIpc() {
 
     ipcMain.on('ads:played', (e, id) => {
 
-        if (AD_ID.test(id || '') && !settings.statsOff) {
+        if (AD_ID.test(id || '')) {
 
             statsHit('ad-' + id + '-play.txt');
 
@@ -1937,11 +1937,7 @@ function setupIpc() {
 
         }
 
-        if (!settings.statsOff) {
-
-            statsHit('ad-' + id + '-click.txt');
-
-        }
+        statsHit('ad-' + id + '-click.txt');
 
         shell.openExternal(a.link);
 
@@ -2113,7 +2109,6 @@ function setupIpc() {
             { label: '새 버전 확인...', click: () => checkUpdate(true) },
             { label: 'yt-dlp 업데이트', click: () => updateYtdlp(true) },
             { label: '문제 기록(log.txt) 열기', click: () => shell.openPath(path.join(app.getPath('userData'), 'log.txt')) },
-            { label: '사용 통계 보내기 (설치 수 집계)', type: 'checkbox', checked: !settings.statsOff, click: (m) => saveSettings({ statsOff: !m.checked }) },
             // 개발자 PC 에만 (userData/dev.flag)
             ...(devMode() ? [
                 { type: 'separator' },
@@ -2128,7 +2123,6 @@ function setupIpc() {
             { label: '앨범 사진 원래대로', enabled: settings.skin === 'skin2' && !!settings.cover, click: () => win.webContents.send('cover:menu', 'reset') },
             { type: 'separator' },
             { label: '파일 고르기를 윈도우 창으로', type: 'checkbox', checked: !!settings.nativeDialogs, click: (m) => saveSettings({ nativeDialogs: m.checked }) },
-            { label: '유튜브를 프로그램 안 창으로 열기', type: 'checkbox', checked: !!settings.ytInside, click: (m) => saveSettings({ ytInside: m.checked }) },
             { label: '음원 저장 폴더 열기', click: () => shell.openPath(musicDir()) },
             { label: '음원 저장 폴더 바꾸기...', click: () => chooseSaveDir() },
             { type: 'separator' },
@@ -2144,14 +2138,7 @@ function setupIpc() {
     // 유튜브: 기본은 PC 의 기본 브라우저(로그인된 크롬 · 엣지 등)로 연다
     ipcMain.handle('yt:browse', (e, link) => {
 
-        if (settings.ytInside) {
-
-            openYoutube(link);
-
-            return 'inside';
-
-        }
-
+        // 프로그램 안 창으로 여는 설정은 뺐다 (늘 기본 브라우저)
         const isVideo = /(youtube\.com\/(watch\?|shorts\/)|youtu\.be\/)/.test(link || '');
 
         shell.openExternal(isVideo ? link : 'https://www.youtube.com/');
@@ -2777,13 +2764,8 @@ async function statsHit(name) {
 }
 
 
+// 사용 집계는 늘 보낸다 (끄는 메뉴는 뺐다, 개인 정보는 보내지 않음)
 async function sendStats() {
-
-    if (settings.statsOff) {
-
-        return;
-
-    }
 
     if (!settings.statsInstalled) {
 
