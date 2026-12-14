@@ -1,0 +1,55 @@
+# PC 설치 파일 (cocoNut-Setup.exe) 만들기
+#
+# 최신 릴리스의 cocoNut-MP3.zip 을 받아 installer/setup.nsi 로 설치 파일을 만들고 그 릴리스에 붙인다.
+# release 작업이 끝날 때마다, 그리고 설치 스크립트를 바꿨을 때 돈다.
+# 파일 이름을 cocoNut-MP3... 로 시작하지 않게 한다: 프로그램의 자동 업데이트가 cocoNut-MP3*.exe 를 새 버전으로 받기 때문.
+
+name: setup
+
+on:
+    workflow_run:
+        workflows: ['release']
+        types: [completed]
+
+    push:
+        branches:
+            - main
+        paths:
+            - 'installer/**'
+            - '.github/workflows/setup.yml'
+
+    workflow_dispatch:
+
+permissions:
+    contents: write
+
+jobs:
+    setup:
+        runs-on: ubuntu-latest
+
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: NSIS 설치
+              run: |
+                  sudo apt-get update -q
+                  sudo apt-get install -y -q nsis
+
+            - name: 최신 릴리스 받아 설치 파일 만들기
+              run: |
+                  TAG=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+                  VER=${TAG#v}
+                  echo "최신 릴리스 $TAG"
+
+                  gh release download "$TAG" -p cocoNut-MP3.zip -D dl
+                  mkdir files
+                  unzip -q dl/cocoNut-MP3.zip -d files
+
+                  makensis -V2 -DVER="$VER" -DSRC="$PWD/files" -DOUT="$PWD/cocoNut-Setup.exe" -DICON="$PWD/build/icon.ico" installer/setup.nsi
+                  ls -la cocoNut-Setup.exe
+
+                  gh release upload "$TAG" cocoNut-Setup.exe --clobber

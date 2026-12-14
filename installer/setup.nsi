@@ -1,5 +1,7 @@
 ; ---------------------------------------------------------------
 ; cocoNut MP3 설치 파일 (Windows, NSIS)
+; 결과 파일 이름은 cocoNut-Setup.exe (cocoNut-MP3 로 시작하면 자동 업데이트가 헷갈림)
+;   GitHub 에서는 .github/workflows/setup.yml 이 최신 릴리스에 붙인다
 ;   만드는 법: makensis -DVER=26.12.09-2 -DSRC=<zip 푼 폴더> -DOUT=<결과 exe> setup.nsi
 ;   설치 위치: 내 계정의 %LOCALAPPDATA%\Programs\cocoNut MP3 (관리자 권한 필요 없음)
 ;   → 프로그램 안의 자동 업데이트가 exe 를 바꿀 수 있도록 Program Files 에 넣지 않는다
