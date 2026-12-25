@@ -1188,6 +1188,18 @@
 
         }
 
+        // 브라우저에서 끌어 온 유튜브 · 링크: 재생목록에 넣기만 한다 (지금 듣는 곡은 그대로)
+        // 섬네일을 끌면 그림 파일도 같이 오므로 링크를 먼저 본다
+        const links = droppedLinks(e.dataTransfer);
+
+        if (links.length) {
+
+            addLinks(links);
+
+            return;
+
+        }
+
         const files = e.dataTransfer.files;
 
         if (files && files.length) {
@@ -1218,17 +1230,144 @@
 
         }
 
-        const text = (e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain') || '').split(/\r?\n/)[0].trim();
+    });
 
-        if (isLink(text)) {
 
-            state.url = text;
-            showLink(text);
-            playLink();
+    // 끌어 온 내용에서 링크만 골라낸다 (uri-list 의 # 줄은 설명이라 뺀다, 같은 주소는 한 번만)
+    function droppedLinks(dt) {
+
+        const text = (dt.getData('text/uri-list') || '') + '\n' + (dt.getData('text/plain') || '');
+        const out = [];
+
+        for (const line of text.split(/\r?\n/)) {
+
+            const u = line.trim();
+
+            if (u && !u.startsWith('#') && isLink(u) && !out.includes(u)) {
+
+                out.push(u);
+
+            }
 
         }
 
-    });
+        return out;
+
+    }
+
+
+    // 링크들을 재생목록 끝에 넣는다. 제목 · 길이는 정보를 받는 대로 채운다
+    async function addLinks(links) {
+
+        let added = 0;
+        let have = 0;
+
+        for (const link of links) {
+
+            if (isYtList(link)) {
+
+                added += await addYtList(link);
+
+                continue;
+
+            }
+
+            const id = videoId(link);
+
+            if (id && state.files.some((f) => f.type === 'YT' && videoId(f.link) === id)) {
+
+                have++;
+
+                continue;
+
+            }
+
+            const t = { name: '불러오는 중... ' + link, type: 'YT', link: link, url: '', len: 0, pending: true };
+
+            state.files.push(t);
+            added++;
+            fillLinkInfo(t);
+
+        }
+
+        renderList();
+        save();
+
+        if (added) {
+
+            toast('재생목록에 ' + added + '곡을 넣었습니다' + (have ? ' (이미 있는 ' + have + '곡은 뺐습니다)' : ''), 3000);
+
+        } else if (have) {
+
+            toast('이미 재생목록에 있는 곡입니다', 3000);
+
+        }
+
+    }
+
+
+    // 끌어 넣은 곡의 제목 · 길이 채우기 (재생하지 않고 정보만 받는다)
+    async function fillLinkInfo(t) {
+
+        const info = await getYtInfo(t.link);
+
+        if (!t.pending) {
+
+            return;
+
+        }
+
+        if (info.ok) {
+
+            t.name = info.title;
+            t.len = info.duration || t.len;
+
+        } else {
+
+            t.name = '(열지 못함) ' + t.link;
+
+        }
+
+        delete t.pending;
+        renderList();
+        save();
+
+    }
+
+
+    // 유튜브 재생목록 링크를 끌어 넣으면 곡들을 모두 넣는다 (재생은 하지 않음). 넣은 곡 수를 돌려준다
+    async function addYtList(link) {
+
+        toast('유튜브 재생목록 불러오는 중...', 60000);
+
+        const r = await api.ytList(link);
+
+        if (!r.ok) {
+
+            toast(r.error, 6000);
+
+            return 0;
+
+        }
+
+        let added = 0;
+
+        for (const en of r.entries) {
+
+            if (state.files.some((f) => f.type === 'YT' && videoId(f.link) === en.id)) {
+
+                continue;
+
+            }
+
+            state.files.push({ name: en.title, type: 'YT', link: 'https://www.youtube.com/watch?v=' + en.id, url: '', len: en.duration });
+            added++;
+
+        }
+
+        return added;
+
+    }
 
 
     if (api.onPlMenu) {
@@ -3540,7 +3679,7 @@
         ['앨범 사진 (스킨 2)', '사진 칸 더블클릭 또는 오른쪽 버튼 메뉴 · 사진 칸 오른쪽 버튼: 원래대로'],
         ['주파수', '튜닝 노브를 잡고 돌리기 · 휠 · ▲ ▼ 버튼 · 눈금판 클릭'],
         ['여러 곡 지우기', 'Ctrl+누르기 = 하나씩 더 고르기 · Shift+누르기 = 범위 · Ctrl+A = 전체 · 휴지통 또는 Delete 키로 한 번에 삭제'],
-        ['끌어다 놓기', 'MP3 · 폴더 · 재생목록(m3u8)을 프로그램 위에 놓으면 추가 · 유튜브 링크를 놓으면 재생 · 목록 줄을 끌어 순서 바꾸기'],
+        ['끌어다 놓기', 'MP3 · 폴더 · 재생목록(m3u8)을 프로그램 위에 놓으면 추가 · 브라우저의 유튜브 영상 · 링크 · 재생목록을 끌어 놓으면 재생목록 끝에 추가 (지금 듣는 곡은 그대로) · 목록 줄을 끌어 순서 바꾸기'],
         ['재생목록 저장', 'EJECT(꺼내기) 버튼 또는 메뉴(☰) → 재생목록 저장하기/불러오기 · Ctrl+S 저장, Ctrl+O 불러오기 · M3U8 파일이라 다른 플레이어에서도 열림'],
         ['채널 찾기', '라디오에서 돋보기 버튼 → 잡히는 방송만 목록에 저장 · 목록 누르면 재생 · 휴지통으로 삭제 · 되감기/빨리감기 = 이전/다음 채널'],
         ['유튜브', 'YouTube 버튼 → 브라우저에서 영상 주소 복사(Ctrl+C) → 붐박스로 돌아오면 링크 칸에 자동 입력 → 재생'],
