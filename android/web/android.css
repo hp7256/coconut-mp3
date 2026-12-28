@@ -116,3 +116,28 @@ body.portrait .helpbox.phone th{white-space:normal;word-break:keep-all;width:92p
 .spkbg{position:absolute;pointer-events:none}
 .spk{position:absolute;pointer-events:none;transform:scale(var(--cx,1),var(--cy,1))}
 .spk>img:first-child{position:absolute;left:0;top:0;width:100%;height:100%}
+
+/* 가사: 폰에서는 스킨이 작게 줄어 보이므로 글자 · 버튼을 키운다 */
+body.android .lyr-title{font-size:22px}
+body.android .lyr .mb.eqp{height:40px;font-size:19px}
+body.android .lyr .pbtn{width:46px;height:40px}
+body.android .lyr-line{font-size:28px}
+body.android .lyr-note{font-size:23px;padding:24px 10px}
+body.android .lyr-foot{height:42px;font-size:18px}
+body.android .lyr-auto input{width:24px;height:24px}
+body.android .lyr-off{width:76px;font-size:19px}
+
+/* 세로 화면: 제목은 한 줄을 다 쓰고 버튼은 그 아래 줄에 */
+body.portrait .lyrbtn{font-size:25px;border-radius:8px}
+body.portrait .lyr-head{flex-wrap:wrap;gap:12px}
+body.portrait .lyr-title{flex:none;width:100%;font-size:32px;line-height:1.3}
+body.portrait .lyr .mb.eqp{height:66px;font-size:28px;padding:0 20px}
+body.portrait .lyr .lyr-head .pbtn{width:72px;height:66px;margin-left:auto}
+body.portrait .lyr .pbtn svg{transform:scale(2)}
+body.portrait .lyr-line{font-size:42px;padding:10px 8px}
+body.portrait .lyr-note{font-size:34px}
+body.portrait .lyr-foot{flex-wrap:wrap;height:auto;gap:12px;font-size:26px}
+body.portrait .lyr-source{flex:none;width:100%}
+body.portrait .lyr-auto{flex:1;gap:12px}
+body.portrait .lyr-auto input{width:38px;height:38px}
+body.portrait .lyr-off{width:110px;font-size:28px}

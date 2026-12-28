@@ -36,6 +36,8 @@
     }
 
 
+    window.__androidCall = call;       // lyrics-android.js 에서 쓴다
+
     window.__androidReply = function (id, text) {
 
         const f = waits[id];
@@ -156,6 +158,7 @@
             ['볼륨', '볼륨 노브를 손가락으로 돌리기 · 폰 볼륨 버튼과 같이 움직임'],
             ['주파수', '튜닝 노브 돌리기 · ◀ ▶ 버튼 · 눈금판 누르기 · FM / AM 버튼'],
             ['유튜브', '유튜브 앱에서 공유 → 링크 복사 → 붙여넣기 → 링크 재생'],
+            ['가사', '표시창의 가사 버튼 · 노래에 맞춰 줄이 따라감 · 가사 창을 열고 ≡ 메뉴 → 도움말을 누르면 자세한 설명'],
             ['곡 고르기', '목록 줄을 한 번 누르면 고르기, 두 번 누르면 재생'],
             ['순서 바꾸기', '목록 줄을 꾹 누르고 있다가 (진동) 위아래로 끌어 놓기'],
             ['곡 지우기', '줄을 고르고 휴지통 버튼'],
@@ -163,6 +166,22 @@
             ['재생목록', '≡ 메뉴 → 재생목록 저장하기 · 불러오기 (음악/cocoNut/재생목록)'],
             ['스킨', '≡ 메뉴에서 고르기 · 폰을 가로로 돌리면 가로 스킨'],
             ['화면 내리기', '≡ 메뉴 → 화면 내리기 (소리는 계속) · 알림창에서 재생 · 멈춤'],
+            ['닫기', '이 창을 누르면 닫힘']
+        ],
+        // 가사 창이 열려 있을 때의 도움말
+        helpLyrics: [
+            ['가사 보기', '표시창의 가사 버튼 · ≡ 메뉴 → 가사 보기 (닫기: ✕ 또는 뒤로 가기)'],
+            ['어디서 가져오나', '음악 파일 안의 가사를 저절로 읽음 · 폴더로 가져온 곡은 같은 이름의 .lrc · .txt 파일도 읽음'],
+            ['노래 따라가기', '시간이 든 가사는 지금 부르는 줄이 주황색으로 켜지고 가운데로 옴 · 시간이 없는 가사는 손가락으로 밀어서 보기'],
+            ['줄 누르기', '그 줄부터 바로 듣기 (시간이 든 가사만)'],
+            ['밀어서 넘기기', '앞뒤 가사 보기 · 4초 뒤 다음 줄이 되면 지금 부르는 줄로 돌아옴'],
+            ['인터넷에서 찾기', '곡 제목 · 가수로 무료 가사 저장소(LRCLIB)에서 찾음 · 다른 곡 가사가 나오면 한 번 더 눌러 다음 가사로'],
+            ['자동으로 찾기', '아래 칸에 표시해 두면 가사 없는 곡을 틀 때마다 저절로 찾음 (가사 창이 열려 있을 때만) · 곡 제목과 가수가 LRCLIB 로 보내짐'],
+            ['파일 열기', '가지고 있는 가사 파일(.lrc · .txt)을 이 곡에 붙이기'],
+            ['가사 빼기', '인터넷이나 파일로 붙인 가사를 이 곡에서 빼기 (음악 파일은 건드리지 않음)'],
+            ['빨리 · 늦게', '가사가 노래와 안 맞을 때 0.5초씩 당기거나 미루기 · 곡마다 기억함'],
+            ['유튜브 곡', '영상 제목으로 찾음 · 앞에 긴 화면이 있는 영상은 [늦게] 로 맞추기'],
+            ['라디오', '라디오에서는 가사가 나오지 않음'],
             ['닫기', '이 창을 누르면 닫힘']
         ],
         radioUrl: (src) => 'https://appassets.androidplatform.net/radio?id=' + encodeURIComponent(src) + '&t=' + Date.now(),
@@ -188,7 +207,8 @@
         onPlMenu: on('pl:menu'),
         onUpdMsg: on('upd:msg'),
         saveRecording: (data, label) => call('saveRecording', null, label),
-        onHelp: on('help:toggle')
+        onHelp: on('help:toggle'),
+        onLyricsToggle: on('lyrics:toggle')
         // onPickerOpen 은 만들지 않는다 → PC 용 파일 고르기 창(picker.js)은 쓰지 않고 안드로이드 기본 창을 쓴다
     };
 
@@ -252,7 +272,26 @@
 
     }
 
-    window.__androidBack = closeMenu;
+    // 뒤로 가기: 메뉴 → 가사 창 차례로 닫고, 닫을 것이 없으면 false (앱이 화면을 내린다)
+    window.__androidBack = () => {
+
+        if (closeMenu()) {
+
+            return true;
+
+        }
+
+        if (document.querySelector('.lyr:not(.hidden)')) {
+
+            fire('lyrics:toggle', null);
+
+            return true;
+
+        }
+
+        return false;
+
+    };
 
 
     // items: [{ icon, label, on, act }] 또는 'line' (구분선), onClose: 고르지 않고 닫았을 때
@@ -434,6 +473,7 @@
 
         }
 
+        items.push({ icon: 'music', label: '가사 보기', act: () => fire('lyrics:toggle', null) });
         items.push({ icon: 'help', label: '도움말', act: () => fire('help:toggle', null) });
         items.push({ icon: 'help', label: '문제 기록 보기', act: () => call('showLog') });
         items.push('line');
