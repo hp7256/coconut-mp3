@@ -52,7 +52,9 @@
         msg: '',
         extracting: -1,
         bigList: false,
-        eqOpen: false
+        eqOpen: false,
+        lyrOpen: false,
+        lyricsAuto: false
     };
 
     let skin = null;
@@ -3111,11 +3113,19 @@
 
             state.bigList = !state.bigList;
             state.eqOpen = false;
+            state.lyrOpen = false;
+
+        } else if (which === 'lyr') {
+
+            state.lyrOpen = !state.lyrOpen;
+            state.bigList = false;
+            state.eqOpen = false;
 
         } else {
 
             state.eqOpen = !state.eqOpen;
             state.bigList = false;
+            state.lyrOpen = false;
 
         }
 
@@ -3758,9 +3768,27 @@
         ['유튜브', 'YouTube 버튼 → 브라우저에서 영상 주소 복사(Ctrl+C) → 붐박스로 돌아오면 링크 칸에 자동 입력 → 재생'],
         ['음원 추출', '링크가 들어간 상태에서 음원 추출(MP3)'],
         ['녹음', '녹음 버튼: 시작 / 다시 누르면 멈추고 MP3 저장'],
+        ['가사', '표시창의 가사 버튼 또는 L 키 · 노래에 맞춰 줄이 따라감 · 가사 창에서 F1 을 누르면 자세한 설명'],
         ['이퀄라이저', '톱니 버튼 → 10밴드 EQ, 프리셋'],
         ['저장 폴더', '음원 추출 때 저장 창에서 고르기 (파일 이름은 영상 제목이 미리 들어감) (기본: 내 음악\\Boombox Player) · 오른쪽 버튼 메뉴에서 열기 / 바꾸기'],
         ['도움말', 'F1 (닫기: F1 또는 Esc)']
+    ];
+
+
+    // 가사 창이 열려 있을 때 F1
+    const HELP_LYRICS = [
+        ['가사 보기', '표시창의 가사 버튼 · L 키 · 오른쪽 버튼 메뉴 (닫기: L 또는 Esc)'],
+        ['어디서 가져오나', '음악 파일 옆의 같은 이름 .lrc → 음악 파일 안에 든 가사 → 같은 이름 .txt 순서로 저절로 찾음'],
+        ['노래 따라가기', '시간이 든 가사는 지금 부르는 줄이 주황색으로 켜지고 가운데로 옴 · 시간이 없는 가사는 휠로 넘겨 보기'],
+        ['줄 누르기', '그 줄부터 바로 듣기 (시간이 든 가사만)'],
+        ['휠로 넘기기', '앞뒤 가사 보기 · 4초 뒤 다음 줄이 되면 지금 부르는 줄로 돌아옴'],
+        ['인터넷에서 찾기', '곡 제목 · 가수로 무료 가사 저장소(LRCLIB)에서 찾음 · 다른 곡 가사가 나오면 한 번 더 눌러 다음 가사로'],
+        ['자동으로 찾기', '아래 칸에 표시해 두면 가사 없는 곡을 틀 때마다 저절로 찾음 (가사 창이 열려 있을 때만) · 곡 제목과 가수가 LRCLIB 로 보내짐'],
+        ['파일 열기', '가지고 있는 가사 파일(.lrc · .txt)을 이 곡에 붙이기'],
+        ['가사 빼기', '인터넷이나 파일로 붙인 가사를 이 곡에서 빼기 (음악 파일은 건드리지 않음)'],
+        ['빨리 · 늦게', '가사가 노래와 안 맞을 때 0.5초씩 당기거나 미루기 · 곡마다 기억함'],
+        ['유튜브 곡', '영상 제목으로 찾음 · 앞에 긴 화면이 있는 영상은 [늦게] 로 맞추기'],
+        ['라디오', '라디오에서는 가사가 나오지 않음']
     ];
 
 
@@ -3785,9 +3813,9 @@
         // 휴대폰: 화면 전체에 큰 글자로, 손가락 사용법
         const phone = !!api.helpRows;
         const box = phone ? mk('div', 'helpbox phone', null, document.body) : mk('div', 'helpbox', [p[0], p[1], p[2], p[3]]);
-        let html = '<div class="helphead"><b>도움말</b><span>' + (phone ? '누르면 닫기' : 'F1 · Esc 로 닫기') + '</span></div><table>';
+        let html = '<div class="helphead"><b>' + (state.lyrOpen ? '도움말 · 가사' : '도움말') + '</b><span>' + (phone ? '누르면 닫기' : 'F1 · Esc 로 닫기') + '</span></div><table>';
 
-        for (const h of (phone ? api.helpRows : HELP)) {
+        for (const h of (state.lyrOpen ? (api.helpLyrics || HELP_LYRICS) : (phone ? api.helpRows : HELP))) {
 
             html += '<tr><th>' + h[0] + '</th><td>' + h[1] + '</td></tr>';
 
@@ -4139,6 +4167,7 @@
                 gains: state.gains,
                 eqOn: state.eqOn,
                 preset: state.preset,
+                lyricsAuto: state.lyricsAuto,
                 current: state.current,
                 found: state.found,
                 files: state.files.map((f) => ({ name: f.name, url: f.url, path: f.path, type: f.type, len: f.len, link: f.link }))
@@ -5047,6 +5076,16 @@
 
         });
         hot(L.list, '재생목록 크게 보기', () => togglePanel('list'));
+
+        // 가사 버튼 (가사 기능이 없는 휴대폰 앱에서는 만들지 않는다)
+        if (L.lyrics && api.lyricsGet) {
+
+            ui.lyrBtn = hot(L.lyrics, '가사 보기 (L)', () => togglePanel('lyr'));
+            ui.lyrBtn.classList.add('lyrbtn');
+            ui.lyrBtn.textContent = '가사';
+
+        }
+
         ui.repeatLed = mk('div', '', [L.repeat[0] + L.repeat[2] / 2 - 5, L.repeat[1] + L.repeat[3] + 2, 10, 3]);
         ui.shuffleLed = mk('div', '', [L.shuffle[0] + L.shuffle[2] / 2 - 5, L.shuffle[1] + L.shuffle[3] + 2, 10, 3]);
 
@@ -5168,6 +5207,13 @@
 
         buildBigList();
         buildEqPanel();
+
+        if (api.lyricsGet) {
+
+            buildLyrPanel();
+
+        }
+
         renderList();
         update();
         resize();
@@ -5241,6 +5287,488 @@
         ui.bigList = mk('div', 'list', null, p);
         ui.bigList.style.cssText = 'position:relative;flex-grow:1;--row:' + (BL.row || 36) + 'px';
         ui.bigPanel = p;
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 가사
+    // 가사 창이 열려 있을 때만 읽는다. 시간이 든 가사는 노래를 따라가고,
+    // 시간이 없는 가사는 그대로 보여 준다 (휠로 넘김)
+    // -----------------------------------------------------------
+
+    const lyr = {
+        key: '',             // 지금 보여 주는 곡
+        seq: 0,              // 늦게 온 결과 무시용
+        lines: [],
+        synced: false,
+        offset: 0,           // + 면 가사가 늦게, - 면 빨리
+        source: '',
+        own: false,          // 사용자가 고른 가사인지
+        found: [],           // 인터넷에서 찾은 후보
+        pick: -1,
+        busy: false,
+        note: '',
+        now: -1,
+        holdUntil: 0         // 휠로 넘긴 뒤 잠깐은 따라가지 않는다
+    };
+    const lyrTried = new Set();     // 자동 찾기를 이미 해 본 곡
+
+
+    function lyrTrack() {
+
+        const t = state.files[state.current];
+
+        if (!t || state.mode === 'radio') {
+
+            return null;
+
+        }
+
+        return { path: t.path || '', link: t.link || '', name: t.name, len: t.len || 0 };
+
+    }
+
+
+    function lyrKey(t) {
+
+        return t ? (t.path || t.link || t.name) : '';
+
+    }
+
+
+    async function loadLyrics() {
+
+        const t = lyrTrack();
+        const my = ++lyr.seq;
+
+        Object.assign(lyr, { key: lyrKey(t), lines: [], synced: false, offset: 0, source: '', own: false, busy: false, note: '', now: -1, holdUntil: 0 });
+
+        if (!t) {
+
+            lyr.found = [];
+            lyr.pick = -1;
+            lyr.note = state.mode === 'radio' ? '라디오에서는 가사가 나오지 않습니다' : '재생목록에 곡을 추가하세요';
+            renderLyrics();
+
+            return;
+
+        }
+
+        const r = await api.lyricsGet(t);
+
+        if (my !== lyr.seq) {
+
+            return;
+
+        }
+
+        lyr.offset = r.offset || 0;
+
+        if (r.ok) {
+
+            Object.assign(lyr, { lines: r.lines, synced: r.synced, source: r.source, own: r.own });
+
+        } else {
+
+            lyr.note = '이 곡에는 가사가 없습니다.\n[인터넷에서 찾기] 를 누르거나 [파일 열기] 로 가사 파일(.lrc · .txt)을 골라 주세요';
+
+        }
+
+        renderLyrics();
+
+        if (!r.ok && state.lyricsAuto && !state.files[state.current].pending && !t.name.startsWith('(열지 못함)') && !lyrTried.has(lyr.key)) {
+
+            lyrTried.add(lyr.key);
+            findLyrics();
+
+        }
+
+    }
+
+
+    // 인터넷에서 찾기: 처음 누르면 찾고, 다시 누르면 다음 후보로 바꾼다
+    async function findLyrics() {
+
+        const t = lyrTrack();
+
+        if (!t || lyr.busy) {
+
+            return;
+
+        }
+
+        const key = lyr.key;
+
+        if (!lyr.found.length) {
+
+            const my = ++lyr.seq;
+
+            lyr.busy = true;
+            renderLyrics();
+
+            const r = await api.lyricsSearch(t);
+
+            if (my !== lyr.seq) {
+
+                return;
+
+            }
+
+            lyr.busy = false;
+
+            if (!r.ok || !r.list.length) {
+
+                const why = r.ok ? '인터넷에서도 이 곡의 가사를 찾지 못했습니다' : r.error;
+
+                // 이미 가사가 떠 있으면 그대로 두고 표시창에만 알린다
+                if (lyr.lines.length) {
+
+                    toast(why, 4000);
+
+                } else {
+
+                    lyr.note = why;
+
+                }
+
+                renderLyrics();
+
+                return;
+
+            }
+
+            lyr.found = r.list;
+            lyr.pick = -1;
+
+        }
+
+        lyr.pick = (lyr.pick + 1) % lyr.found.length;
+
+        const f = lyr.found[lyr.pick];
+
+        // 다른 가사로 바꾸면 맞춰 둔 시간은 처음으로
+        await api.lyricsSave(t, { text: f.text, source: '인터넷 · ' + f.title + (f.artist ? ' - ' + f.artist : ''), offset: 0 });
+
+        if (key === lyr.key) {
+
+            loadLyrics();
+
+        }
+
+    }
+
+
+    async function openLyricsFile() {
+
+        const t = lyrTrack();
+
+        if (!t) {
+
+            return;
+
+        }
+
+        const r = await api.lyricsPick(t);
+
+        if (r.canceled) {
+
+            return;
+
+        }
+
+        if (!r.ok) {
+
+            toast(r.error, 5000);
+
+            return;
+
+        }
+
+        if (lyrKey(t) === lyr.key) {
+
+            loadLyrics();
+
+        }
+
+    }
+
+
+    async function dropLyrics() {
+
+        const t = lyrTrack();
+
+        if (!t) {
+
+            return;
+
+        }
+
+        const key = lyr.key;
+
+        // 지운 곡을 자동 찾기가 바로 다시 넣지 않게
+        lyrTried.add(key);
+        await api.lyricsSave(t, { text: '', source: '', offset: 0 });
+
+        if (key === lyr.key) {
+
+            lyr.found = [];
+            lyr.pick = -1;
+            loadLyrics();
+
+        }
+
+    }
+
+
+    function shiftLyrics(d) {
+
+        const t = lyrTrack();
+
+        if (!t || !lyr.synced) {
+
+            return;
+
+        }
+
+        lyr.offset = Math.round((lyr.offset + d) * 10) / 10;
+        lyr.holdUntil = 0;
+        api.lyricsSave(t, { offset: lyr.offset });
+        drawLyrHead();
+
+    }
+
+
+    function buildLyrPanel() {
+
+        // 세로 스킨은 큰 재생목록과 같은 넓은 자리를 쓴다
+        const p = mk('div', 'big lyr hidden', (skin.bigList && skin.bigList.box) || skin.panel);
+        const head = mk('div', 'lyr-head', null, p);
+
+        ui.lyrTitle = mk('span', 'lyr-title', null, head);
+
+        const btn = (text, title, fn) => {
+
+            const b = mk('button', 'mb eqp', null, head);
+
+            b.type = 'button';
+            b.textContent = text;
+            b.title = title;
+            b.addEventListener('click', fn);
+
+            return b;
+
+        };
+
+        ui.lyrFind = btn('인터넷에서 찾기', '곡 제목 · 가수로 인터넷에서 가사 찾기 (다시 누르면 다른 가사)', findLyrics);
+        ui.lyrOpen = btn('파일 열기', '가사 파일(.lrc · .txt) 고르기', openLyricsFile);
+        ui.lyrDrop = btn('가사 빼기', '고른 가사를 빼고 처음 상태로', dropLyrics);
+
+        const close = mk('button', 'pbtn', null, head);
+
+        close.type = 'button';
+        close.style.position = 'relative';
+        close.style.flex = 'none';
+        close.innerHTML = icon('close');
+        close.setAttribute('aria-label', '가사 닫기');
+        close.addEventListener('click', () => togglePanel('lyr'));
+
+        ui.lyrBox = mk('div', 'list lyr-box', null, p);
+        ui.lyrBox.addEventListener('wheel', () => {
+
+            lyr.holdUntil = Date.now() + 4000;
+
+        });
+        ui.lyrBox.addEventListener('pointerdown', () => {
+
+            lyr.holdUntil = Date.now() + 4000;
+
+        });
+
+        const foot = mk('div', 'lyr-foot', null, p);
+
+        ui.lyrSource = mk('span', 'lyr-source', null, foot);
+
+        const auto = mk('label', 'lyr-auto', null, foot);
+
+        ui.lyrAuto = mk('input', '', null, auto);
+        ui.lyrAuto.type = 'checkbox';
+        ui.lyrAuto.addEventListener('change', () => {
+
+            state.lyricsAuto = ui.lyrAuto.checked;
+            ui.lyrAuto.blur();
+            save();
+
+            if (state.lyricsAuto && !lyr.lines.length) {
+
+                findLyrics();
+
+            }
+
+        });
+        auto.append('가사 없으면 자동으로 찾기');
+
+        ui.lyrShift = mk('span', 'lyr-shift', null, foot);
+
+        const early = mk('button', 'mb eqp', null, ui.lyrShift);
+
+        early.type = 'button';
+        early.textContent = '빨리';
+        early.title = '가사를 0.5초 빨리';
+        early.addEventListener('click', () => shiftLyrics(-0.5));
+        ui.lyrOff = mk('span', 'mono lyr-off', null, ui.lyrShift);
+
+        const late = mk('button', 'mb eqp', null, ui.lyrShift);
+
+        late.type = 'button';
+        late.textContent = '늦게';
+        late.title = '가사를 0.5초 늦게';
+        late.addEventListener('click', () => shiftLyrics(0.5));
+        ui.lyrPanel = p;
+        renderLyrics();
+
+    }
+
+
+    function drawLyrHead() {
+
+        const t = lyrTrack();
+
+        ui.lyrTitle.textContent = '가사' + (t ? ' · ' + t.name.replace(/\.(mp3|wav|flac|ogg|m4a)$/i, '') : '');
+        ui.lyrTitle.title = t ? t.name : '';
+        ui.lyrFind.textContent = lyr.busy ? '찾는 중...' : (lyr.found.length > 1 ? '다른 가사 ' + (lyr.pick + 1) + '/' + lyr.found.length : '인터넷에서 찾기');
+        ui.lyrFind.disabled = lyr.busy || !t;
+        ui.lyrOpen.disabled = !t;
+        ui.lyrDrop.classList.toggle('hidden', !lyr.own);
+        ui.lyrSource.textContent = lyr.source ? lyr.source + (lyr.synced ? '' : ' (시간 정보 없음)') : '';
+        ui.lyrAuto.checked = !!state.lyricsAuto;
+        ui.lyrShift.classList.toggle('hidden', !lyr.synced);
+        ui.lyrOff.textContent = (lyr.offset > 0 ? '+' : '') + lyr.offset.toFixed(1) + '초';
+
+    }
+
+
+    function renderLyrics() {
+
+        if (!ui.lyrPanel) {
+
+            return;
+
+        }
+
+        drawLyrHead();
+        ui.lyrBox.innerHTML = '';
+        ui.lyrBox.scrollTop = 0;
+        ui.lyrRows = [];
+        ui.lyrMoved = false;
+        lyr.now = -1;
+
+        if (!lyr.lines.length) {
+
+            mk('div', 'lyr-note', null, ui.lyrBox).textContent = lyr.busy ? '인터넷에서 가사를 찾는 중입니다...' : lyr.note;
+
+            return;
+
+        }
+
+        ui.lyrBox.classList.toggle('synced', lyr.synced);
+
+        for (const x of lyr.lines) {
+
+            const row = mk('div', 'lyr-line', null, ui.lyrBox);
+
+            row.textContent = x.text || (lyr.synced ? '♪' : '\u00A0');
+
+            // 줄을 누르면 그 자리부터 듣기
+            if (lyr.synced) {
+
+                row.addEventListener('click', () => {
+
+                    if (!isFinite(engine.el.duration)) {
+
+                        return;
+
+                    }
+
+                    engine.seek(Math.max(0, x.t + lyr.offset));
+                    lyr.holdUntil = 0;
+
+                });
+
+            }
+
+            ui.lyrRows.push(row);
+
+        }
+
+    }
+
+
+    // 매 프레임: 지금 부르는 줄에 불을 켜고 가운데로
+    function followLyrics(pos) {
+
+        if (!state.lyrOpen || !lyr.synced || !ui.lyrRows.length) {
+
+            return;
+
+        }
+
+        const at = pos - lyr.offset + 0.05;
+        let lo = 0;
+        let hi = lyr.lines.length;
+
+        while (lo < hi) {
+
+            const mid = (lo + hi) >> 1;
+
+            if (lyr.lines[mid].t <= at) {
+
+                lo = mid + 1;
+
+            } else {
+
+                hi = mid;
+
+            }
+
+        }
+
+        const now = lo - 1;
+
+        if (now !== lyr.now) {
+
+            if (ui.lyrRows[lyr.now]) {
+
+                ui.lyrRows[lyr.now].classList.remove('on');
+
+            }
+
+            if (ui.lyrRows[now]) {
+
+                ui.lyrRows[now].classList.add('on');
+
+            }
+
+            lyr.now = now;
+            ui.lyrMoved = false;
+
+        }
+
+        if (!ui.lyrMoved && Date.now() >= lyr.holdUntil) {
+
+            const row = ui.lyrRows[Math.max(0, now)];
+
+            ui.lyrMoved = true;
+            ui.lyrBox.scrollTo({ top: row.offsetTop - (ui.lyrBox.clientHeight - row.offsetHeight) / 2, behavior: 'smooth' });
+
+        }
+
+    }
+
+
+    if (api.onLyricsToggle) {
+
+        api.onLyricsToggle(() => togglePanel('lyr'));
 
     }
 
@@ -5841,6 +6369,40 @@
 
         ui.bigPanel.classList.toggle('hidden', !state.bigList);
         ui.eqPanel.classList.toggle('hidden', !state.eqOpen);
+
+        if (ui.lyrPanel) {
+
+            ui.lyrPanel.classList.toggle('hidden', !state.lyrOpen);
+
+            if (ui.lyrBtn) {
+
+                ui.lyrBtn.classList.toggle('on', on && state.lyrOpen);
+
+            }
+
+            // 곡이 바뀌었으면 가사도 새로 (라디오는 빈 이름)
+            // 유튜브 곡은 제목이 채워지면 한 번 더 (제목을 알아야 찾을 수 있다)
+            const lt = lyrTrack();
+            const wait = !!(lt && t && t.pending);
+            const lk = (lyrKey(lt) || state.mode) + (wait ? ' (제목 기다림)' : '');
+
+            if (state.lyrOpen && ui.lyrShown !== lk) {
+
+                ui.lyrShown = lk;
+
+                if (lyr.key !== lyrKey(lt)) {
+
+                    lyr.found = [];
+                    lyr.pick = -1;
+
+                }
+
+                loadLyrics();
+
+            }
+
+        }
+
         ui.eqName.textContent = '10밴드 · ' + state.preset;
         ui.eqOnBtn.textContent = state.eqOn ? 'EQ 켜짐' : 'EQ 꺼짐';
         ui.eqOnBtn.classList.toggle('on', state.eqOn);
@@ -5988,6 +6550,8 @@
 
             }
 
+            followLyrics(pos);
+
             const running = on && state.mode !== 'radio' && !el.paused;
             const fast = state.deck === 'ff' || state.deck === 'rew';
 
@@ -6130,6 +6694,7 @@
             state.pskin = name;
             state.bigList = false;
             state.eqOpen = false;
+            state.lyrOpen = false;
             build();
             save();
 
@@ -6140,6 +6705,7 @@
         state.skin = name;
         state.bigList = false;
         state.eqOpen = false;
+        state.lyrOpen = false;
         await api.setSkin(name);
         build();
         save();
@@ -6157,7 +6723,7 @@
 
         if (s) {
 
-            for (const k of ['skin', 'pskin', 'band', 'fm', 'am', 'repeat', 'shuffle', 'volume', 'eqOn', 'preset', 'current']) {
+            for (const k of ['skin', 'pskin', 'band', 'fm', 'am', 'repeat', 'shuffle', 'volume', 'eqOn', 'preset', 'lyricsAuto', 'current']) {
 
                 if (s[k] !== undefined) {
 
@@ -6329,7 +6895,24 @@
 
         }
 
+        if (e.key === 'Escape' && state.lyrOpen) {
+
+            togglePanel('lyr');
+
+            return;
+
+        }
+
         if (e.target === ui.url) {
+
+            return;
+
+        }
+
+        // 가사 (한글 자판이어도 같은 자리 키로)
+        if (e.code === 'KeyL' && ui.lyrPanel && !e.ctrlKey && !e.altKey && !e.metaKey && e.target.tagName !== 'INPUT') {
+
+            togglePanel('lyr');
 
             return;
 

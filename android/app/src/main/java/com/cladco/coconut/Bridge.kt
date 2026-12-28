@@ -16,12 +16,17 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.widget.EditText
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 
 // 화면(JS) ↔ 안드로이드 다리
 // PC 버전의 main.js 가 하던 일을 여기서 한다.
@@ -46,6 +51,7 @@ class Bridge(private val act: MainActivity) {
         const val PICK_FOLDER = 12
         const val PICK_COVER = 13
         const val PL_LOAD = 15
+        const val PICK_LYRICS = 16
         const val MIC_PERMISSION = 901
 
     }
@@ -348,6 +354,57 @@ class Bridge(private val act: MainActivity) {
 
             }
 
+            // 가사: 읽는 법 · 고르는 순서는 화면(lyrics-android.js)이, 파일과 인터넷은 여기서
+            "lyricsLoad" -> reply(id, lyricsFile(args.optString(0)).let { if (it.exists()) it.readText() else "" })
+
+            "lyricsStore" -> {
+
+                val f = lyricsFile(args.optString(0))
+                val text = args.optString(1)
+
+                if (text.isEmpty()) {
+
+                    f.delete()
+
+                } else {
+
+                    f.parentFile?.mkdirs()
+                    f.writeText(text)
+
+                }
+
+                reply(id, true)
+
+            }
+
+            "lyricsBeside" -> {
+
+                val path = args.optString(0)
+                val ext = args.optString(1)
+
+                Thread { reply(id, besideFile(path, ext)) }.start()
+
+            }
+
+            "lyricsFetch" -> {
+
+                val url = args.optString(0)
+
+                Thread { reply(id, fetchLyrics(url)) }.start()
+
+            }
+
+            "lyricsPick" -> {
+
+                val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
+
+                // .lrc 는 폰마다 종류 이름이 달라서 모든 파일을 보여 준다
+                i.addCategory(Intent.CATEGORY_OPENABLE)
+                i.type = "*/*"
+                ask(PICK_LYRICS, id, i)
+
+            }
+
             // 녹음 (화면이 1초마다 소리를 보내 주면 m4a 로 압축)
             "recStart" -> reply(id, Recorder.start(act.applicationContext, args.optInt(0, 48000), args.optInt(1, 2), args.optString(2)))
 
@@ -635,6 +692,145 @@ class Bridge(private val act: MainActivity) {
             }
 
             PL_LOAD -> reply(id, loadPlaylist(data.data!!))
+
+            PICK_LYRICS -> {
+
+                val u = data.data!!
+                val r = JSONObject().put("name", nameOf(u))
+
+                try {
+
+                    r.put("data", readSmall(u))
+
+                } catch (e: Exception) {
+
+                    Log.w("가사 파일 열기 실패: " + e.message)
+                    r.put("error", "가사 파일을 읽지 못했습니다")
+
+                }
+
+                reply(id, r)
+
+            }
+
+        }
+
+    }
+
+
+    // -----------------------------------------------------------
+    // 가사
+    // -----------------------------------------------------------
+
+    private val LYRICS_MAX = 1024 * 1024          // 가사 파일은 1MB 까지만 (다른 파일을 잘못 골랐을 때 대비)
+
+
+    // 곡마다 고른 가사 · 맞춘 시간을 두는 파일
+    private fun lyricsFile(key: String): File {
+
+        val hash = MessageDigest.getInstance("SHA-1").digest(key.toByteArray(Charsets.UTF_8))
+
+        return File(File(act.filesDir, "lyrics"), hash.joinToString("") { "%02x".format(it) } + ".json")
+
+    }
+
+
+    private fun readSmall(u: Uri): String {
+
+        act.contentResolver.openInputStream(u)!!.use { inp ->
+
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            var n = inp.read(buf)
+
+            while (n >= 0) {
+
+                out.write(buf, 0, n)
+
+                if (out.size() > LYRICS_MAX) {
+
+                    throw Exception("너무 큰 파일")
+
+                }
+
+                n = inp.read(buf)
+
+            }
+
+            return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+
+        }
+
+    }
+
+
+    // 음악 파일 옆의 같은 이름 가사 파일 (폴더로 가져온 곡만 옆 파일을 볼 수 있다)
+    private fun besideFile(path: String, ext: String): String {
+
+        try {
+
+            val u = Uri.parse(path)
+
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || !DocumentsContract.isTreeUri(u)) {
+
+                return ""
+
+            }
+
+            val docId = DocumentsContract.getDocumentId(u)
+
+            return readSmall(DocumentsContract.buildDocumentUriUsingTree(u, docId.substringBeforeLast('.') + ext))
+
+        } catch (e: Exception) {
+
+            // 옆에 가사 파일이 없는 것이 보통이라 기록하지 않는다
+            return ""
+
+        }
+
+    }
+
+
+    // 가사 저장소에서 찾은 결과 (JSON 글자). 실패하면 null
+    private fun fetchLyrics(url: String): String? {
+
+        if (!url.startsWith("https://lrclib.net/")) {
+
+            return null
+
+        }
+
+        try {
+
+            val c = URL(url).openConnection() as HttpURLConnection
+
+            c.connectTimeout = 10000
+            c.readTimeout = 12000
+            c.setRequestProperty("User-Agent", "MP3-Player-Lyrics/1.0")
+
+            try {
+
+                if (c.responseCode != 200) {
+
+                    Log.w("가사 서버 답: HTTP " + c.responseCode)
+
+                    return null
+
+                }
+
+                return c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+
+            } finally {
+
+                c.disconnect()
+
+            }
+
+        } catch (e: Exception) {
+
+            Log.w("가사 서버 연결 실패: " + e.message)
+
+            return null
 
         }
 
