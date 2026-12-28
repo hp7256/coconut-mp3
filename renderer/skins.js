@@ -64,7 +64,8 @@ window.SKINS = {
         },
         lcd: {
             box: [406, 442, 808, 72],
-            title: { x: 594, y: 447, w: 466, h: 38, size: 21, note: true },
+            title: { x: 594, y: 447, w: 404, h: 38, size: 21, note: true },
+            lyrics: [1006, 453, 50, 28],
             // 스킨 2 처럼 진행바 양옆에 현재 시간 · 전체 시간
             elapsed: { x: 416, y: 486, size: 17 },
             total: { x: 1120, y: 486, w: 86, size: 17 },
@@ -155,6 +156,7 @@ window.SKINS = {
         lcd: {
             box: [292, 140, 850, 210],
             big: true,
+            lyrics: [316, 314, 58, 28],
             bigTime: { x: 768, y: 175, size: 48 },
             title: { x: 769, y: 228, w: 250, h: 30, size: 24 },
             artist: { x: 771, y: 263 },

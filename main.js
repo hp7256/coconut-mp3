@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { Readable } = require('stream');
 const os = require('os');
+const lyrics = require('./lyrics');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
@@ -1895,6 +1896,82 @@ function setupIpc() {
 
     });
 
+    // 가사
+    ipcMain.handle('lyrics:get', (e, track) => lyrics.getLyrics(lyricsDir(), track));
+
+    ipcMain.handle('lyrics:search', async (e, track) => {
+
+        try {
+
+            return await lyrics.searchLyrics((u, o) => net.fetch(u, o), track);
+
+        } catch (err) {
+
+            writeLog('가사 찾기 실패: ' + err.message);
+
+            return { ok: false, error: '가사 서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요' };
+
+        }
+
+    });
+
+    ipcMain.handle('lyrics:save', (e, track, data) => {
+
+        try {
+
+            lyrics.writeSaved(lyricsDir(), track, data);
+
+            return true;
+
+        } catch (err) {
+
+            writeLog('가사 저장 실패: ' + err.message);
+
+            return false;
+
+        }
+
+    });
+
+    ipcMain.handle('lyrics:pick', async (e, track) => {
+
+        const r = await pickPath(false, {
+            title: '가사 파일 고르기',
+            properties: ['openFile'],
+            filters: [{ name: '가사', extensions: ['lrc', 'txt'] }],
+            defaultPath: track.path ? path.dirname(track.path) : undefined
+        });
+
+        if (r.canceled || !r.filePaths.length) {
+
+            return { canceled: true };
+
+        }
+
+        try {
+
+            const text = lyrics.decodeText(fs.readFileSync(r.filePaths[0]));
+
+            if (!lyrics.parseLrc(text).lines.length) {
+
+                return { ok: false, error: '가사가 들어 있지 않은 파일입니다' };
+
+            }
+
+            lyrics.writeSaved(lyricsDir(), track, { text: text, source: '고른 파일 · ' + path.basename(r.filePaths[0]) });
+
+            return { ok: true };
+
+        } catch (err) {
+
+            writeLog('가사 파일 열기 실패: ' + err.message);
+
+            return { ok: false, error: '가사 파일을 읽지 못했습니다' };
+
+        }
+
+    });
+
     // 곡 사이 광고
     ipcMain.handle('ads:get', () => adsData);
 
@@ -2104,6 +2181,8 @@ function setupIpc() {
             { label: '재생목록 저장하기... (Ctrl+S)', click: () => win.webContents.send('pl:menu', 'save') },
             { label: '재생목록 불러오기... (Ctrl+O)', click: () => win.webContents.send('pl:menu', 'load') },
             { type: 'separator' },
+            { label: '가사 보기 (L)', click: () => win.webContents.send('lyrics:toggle') },
+            { type: 'separator' },
             { label: 'cocoNut MP3 정보', click: () => showAbout() },
             { label: '도움말 (F1)', click: () => win.webContents.send('help:toggle') },
             { label: '새 버전 확인...', click: () => checkUpdate(true) },
@@ -2286,6 +2365,14 @@ function plFolder() {
     fs.mkdirSync(dir, { recursive: true });
 
     return dir;
+
+}
+
+
+// 사용자가 고른 가사와 맞춘 시간을 두는 곳
+function lyricsDir() {
+
+    return path.join(app.getPath('userData'), 'lyrics');
 
 }
 
